@@ -1,11 +1,10 @@
+import 'dart:ui';
 import 'package:athaar_app/home/tabs/home_tab/home_tab.dart';
 import 'package:athaar_app/home/tabs/home_tab/horas_bottom_bar.dart';
 import 'package:athaar_app/home/tabs/horus_tab/horus_tab.dart';
 import 'package:athaar_app/home/tabs/profile_tab/profile_tab.dart';
 import 'package:athaar_app/home/tabs/tickets_tab/tickets_tab.dart';
-import 'package:athaar_app/providers/tickets_provider.dart';
-import 'package:athaar_app/utils/app_colors.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -15,56 +14,97 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  static const int _ticketsIndex = 1;
-  static const int _horusIndex = 2;
-
   int selectedIndex = 0;
 
-  final List<Widget> tabsList = [
-    HomeTab( onScrollDown: () {},  onScrollUp: () {}, ),
-    const TicketsTab(),
+  bool showBar = true;
+
+  void hide() {
+    if (!showBar) return;
+
+    setState(() {
+      showBar = false;
+    });
+  }
+
+  void show() {
+    if (showBar) return;
+
+    setState(() {
+      showBar = true;
+    });
+  }
+
+  late final List<Widget> tabsList = [
+    HomeTab(
+      onScrollDown: hide,
+      onScrollUp: show,
+    ),
+    TicketsTab(),
     const HorusTab(),
     const ProfileTab(),
   ];
 
-  void _onItemSelected(int index) {
-    // Horus مقفول لحد ما اليوزر يحجز Self-Guided
-    if (index == _horusIndex && !TicketsProvider.instance.hasSelfGuidedTicket) {
-      _showHorusLockedDialog();
-      return;
-    }
-    setState(() => selectedIndex = index);
-  }
-
-  void _showHorusLockedDialog() {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.fieldBgColor,
-        icon: const Icon(Icons.lock_outline,
-            color: AppColors.goldColor, size: 36),
-        title: const Text(
-          'Horus is locked',
-          style: TextStyle(color: AppColors.goldColor, fontSize: 18),
+  Widget buildEventsButton() {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(22),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(
+          sigmaX: 25,
+          sigmaY: 25,
         ),
-        content: const Text(
-          'Horus will be available once you book a Self-Guided ticket.',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: Colors.white70),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Not now'),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(dialogContext);
-              setState(() => selectedIndex = _ticketsIndex);
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(22),
+            onTap: () {
+              // Events navigation
             },
-            child: const Text('Book now'),
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 12,
+              ),
+              decoration: BoxDecoration(
+                color: const Color(0xFFc49a4a),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(
+                  color: const Color(0xFFD8B56B).withOpacity(0.65),
+                  width: 1,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFFD8B56B).withOpacity(0.16),
+                    blurRadius: 22,
+                    spreadRadius: 1,
+                  ),
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.25),
+                    blurRadius: 15,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: const Column(
+                children: [
+                  Icon(
+                    Icons.calendar_month_rounded,
+                    color: Color(0xFF15191c),
+                    size: 27,
+                  ),
+                  SizedBox(height: 3),
+                  Text(
+                    'EVENTS',
+                    style: TextStyle(
+                      color: Color(0xFF15191c),
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -73,10 +113,54 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       extendBody: true,
-      body: tabsList[selectedIndex],
-      bottomNavigationBar: HorusBottomNavBar(
-        selectedIndex: selectedIndex,
-        onItemSelected: _onItemSelected,
+
+      body: IndexedStack(
+        index: selectedIndex,
+        children: tabsList,
+      ),
+
+      bottomNavigationBar: AnimatedSlide(
+        offset: showBar ? Offset.zero : const Offset(0, 1),
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOut,
+
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 0, 10, 2),
+
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+
+                if (selectedIndex == 0)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Padding(
+                      padding: const EdgeInsets.only(
+                        right: 8,
+                        bottom: 2,
+                      ),
+                      child: buildEventsButton(),
+                    ),
+                  ),
+
+                Transform.translate(
+                  offset: const Offset(0, 20),
+                  child: HorusBottomNavBar(
+                    selectedIndex: selectedIndex,
+                    onItemSelected: (index) {
+                      setState(() {
+                        selectedIndex = index;
+                        showBar = true;
+                      });
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
