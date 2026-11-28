@@ -58,7 +58,6 @@ class MyApp extends StatelessWidget {
       },
 
       home: SplashScreen(),
-      initialRoute: AppRoutes.homeRouteScreen,
 
       routes: {
         AppRoutes.onBoardingRouteScreen: (context) => OnBoardingScreen(),
