@@ -139,7 +139,6 @@ class ScrollWidget extends StatelessWidget {
                 ),
               ],
             ),
-
             InkWell(
               onTap: () {
                 Navigator.pushReplacementNamed(
@@ -165,8 +164,6 @@ class ScrollWidget extends StatelessWidget {
                 ],
               ),
             ),
-
-            // More Museums
             Row(
               spacing: width * 0.01,
               children: [
@@ -176,12 +173,26 @@ class ScrollWidget extends StatelessWidget {
                   size: 25,
                 ),
                 Text(
-                  AppLocalizations.of(context)!.feature_museums,
+                  AppLocalizations.of(context)!.feature_landmarks,
                   style: isDark ? AppStyle.bold18White : AppStyle.bold18Black,
                 ),
+                Spacer(),
+                TextButton(
+                  onPressed: () { Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const MuseumsList(),
+                    ),
+                  );
+                  },
+                  child: Text(
+                    AppLocalizations.of(context)!.see_all,
+                    style: AppStyle.bold14Primary,
+                  ),
+                ),
+
               ],
             ),
-
             ListViewWidget(
               size: 30,
               style: AppStyle.bold16White,
@@ -200,73 +211,6 @@ class ScrollWidget extends StatelessWidget {
               ],
             ),
 
-            // Additional Museums
-            Row(
-              spacing: width * 0.01,
-              children: [
-                Icon(
-                  Icons.account_balance_outlined,
-                  color: AppColors.primaryColor,
-                  size: 25,
-                ),
-                Text(
-                  AppLocalizations.of(context)!.feature_museums,
-                  style: isDark ? AppStyle.bold18White : AppStyle.bold18Black,
-                ),
-              ],
-            ),
-
-            ListViewWidget(
-              size: 30,
-              style: AppStyle.bold16White,
-              icon: Icons.arrow_circle_right_outlined,
-              height: 171,
-              itemWidth: 320,
-              images: [
-                AppImage.grandMuseumImage,
-                AppImage.graecoRomanMuseumImage,
-                AppImage.islamicArtMuseumImage,
-              ],
-              titles: [
-                AppLocalizations.of(context)!.grand_egyption_museum,
-                AppLocalizations.of(context)!.graeco_roman_museum,
-                AppLocalizations.of(context)!.islamic_arts_museum,
-              ],
-            ),
-
-            // Additional Museums
-            Row(
-              spacing: width * 0.01,
-              children: [
-                Icon(
-                  Icons.account_balance_outlined,
-                  color: AppColors.primaryColor,
-                  size: 25,
-                ),
-                Text(
-                  AppLocalizations.of(context)!.feature_museums,
-                  style: isDark ? AppStyle.bold18White : AppStyle.bold18Black,
-                ),
-              ],
-            ),
-
-            ListViewWidget(
-              size: 30,
-              style: AppStyle.bold16White,
-              icon: Icons.arrow_circle_right_outlined,
-              height: 171,
-              itemWidth: 320,
-              images: [
-                AppImage.grandMuseumImage,
-                AppImage.graecoRomanMuseumImage,
-                AppImage.islamicArtMuseumImage,
-              ],
-              titles: [
-                AppLocalizations.of(context)!.grand_egyption_museum,
-                AppLocalizations.of(context)!.graeco_roman_museum,
-                AppLocalizations.of(context)!.islamic_arts_museum,
-              ],
-            ),
           ],
         ),
       ),

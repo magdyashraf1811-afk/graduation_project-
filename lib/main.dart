@@ -1,4 +1,3 @@
-
 import 'package:athaar_app/home/splash_screen.dart';
 import 'package:athaar_app/home/tabs/home_tab/icons_button/events_list.dart';
 import 'package:athaar_app/home/tabs/home_tab/icons_button/experience_near_you_screen.dart';
@@ -19,17 +18,14 @@ import 'home/auth/registration/sign_in_screen.dart';
 import 'home/home_screen.dart';
 import 'home/onboarding/onboarding_screen.dart';
 import 'home/tabs/home_tab/icons_button/museums_list.dart';
-
 // Localization & Providers
 import 'l10n/app_localizations.dart';
 import 'providers/app_language_provider.dart';
-
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   final themeProvider = AppThemeProvider();
   await themeProvider.loadTheme();
-
   runApp(
     MultiProvider(
       providers: [
@@ -43,7 +39,6 @@ Future<void> main() async {
       child: const MyApp(),
     ),
   );
-
   // Temporary API Test
   testApi();
 }
@@ -166,7 +161,6 @@ class MyApp extends StatelessWidget {
 
       supportedLocales:
       AppLocalizations.supportedLocales,
-
       locale: Locale(
         languageProvider.appLanguage,
       ),

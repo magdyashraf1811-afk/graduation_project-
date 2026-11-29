@@ -1,4 +1,3 @@
-
 import 'package:athaar_app/home/widget/custom_elevated_button.dart';
 import 'package:athaar_app/home/widget/custom_text_form_field.dart';
 import 'package:athaar_app/l10n/app_localizations.dart';
@@ -22,11 +21,9 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
 
-  final TextEditingController _emailController =
-  TextEditingController();
+  final TextEditingController _emailController = TextEditingController();
 
-  final TextEditingController _passwordController =
-  TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
 
   final AuthService _authService = AuthService();
 
@@ -55,17 +52,13 @@ class _LoginScreenState extends State<LoginScreen> {
 
       if (!mounted) return;
 
-      Navigator.of(context).pushReplacementNamed(
-        AppRoutes.homeRouteScreen,
-      );
+      Navigator.of(context).pushReplacementNamed(AppRoutes.homeRouteScreen);
     } catch (e) {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            e.toString().replaceFirst('Exception: ', ''),
-          ),
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
           backgroundColor: Colors.red,
         ),
       );
@@ -82,14 +75,15 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     final height = MediaQuery.of(context).size.height;
     final width = MediaQuery.of(context).size.width;
-
     final themeProvider = Provider.of<AppThemeProvider>(context);
-
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 90,
         backgroundColor: AppColors.transparentColor,
-        title: AppStyle.atharText,
+        title: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [Image.asset(AppImage.logoAthar, width: 200, height: 200)],
+        ),
         centerTitle: true,
       ),
 
@@ -133,8 +127,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   borderSideColor: themeProvider.isDarkMode()
                       ? AppColors.goldAccentColor
                       : AppColors.beigeColor,
-                  hintText:
-                  AppLocalizations.of(context)!.email_address,
+                  hintText: AppLocalizations.of(context)!.email_address,
                   hintStyle: AppStyle.bold16lightGray,
                   prefixIcon: Icon(
                     Icons.mail_outline_outlined,
@@ -287,8 +280,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
-                      AppLocalizations.of(context)!
-                          .already_have_an_account,
+                      AppLocalizations.of(context)!.already_have_an_account,
                       style: themeProvider.isDarkMode()
                           ? AppStyle.bold14lightGray
                           : AppStyle.bold16Black2,
