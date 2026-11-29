@@ -122,7 +122,6 @@ class MyApp extends StatelessWidget {
 
       // Initial Screen
       home: SplashScreen(),
-
       initialRoute: AppRoutes.homeRouteScreen,
 
       // Routes
