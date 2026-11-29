@@ -17,7 +17,10 @@ import 'widgets/visit_header.dart';
 import 'widgets/visit_time_selector.dart';
 
 class BookYourVisitScreen1 extends StatefulWidget {
-  const BookYourVisitScreen1({super.key});
+  /// true لما الشاشة تتفتح من تفاصيل المتحف (محتاجة زرار رجوع)
+  final bool showBackButton;
+
+  const BookYourVisitScreen1({super.key, this.showBackButton = false});
 
   @override
   State<BookYourVisitScreen1> createState() => _BookYourVisitScreen1State();
@@ -83,10 +86,11 @@ class _BookYourVisitScreen1State extends State<BookYourVisitScreen1> {
       );
     } on ApiException catch (e) {
       _showMessage(e.message);
-      } catch (e, st) {
+    } catch (e, st) {
       debugPrint('REAL ERROR: $e');
       debugPrint('$st');
-      _showMessage('Could not reach the server');}
+      _showMessage('Could not reach the server');
+    }
   }
 
   TicketModel _buildTicket({String? bookingRef}) {
@@ -191,6 +195,19 @@ class _BookYourVisitScreen1State extends State<BookYourVisitScreen1> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // زرار الرجوع: بيظهر بس لما الشاشة تتفتح من تفاصيل المتحف
+                if (widget.showBackButton)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: IconButton(
+                      padding: EdgeInsets.zero,
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(
+                        Icons.arrow_back_ios_new_outlined,
+                        color: Color(0xFFE6B84A),
+                      ),
+                    ),
+                  ),
                 const VisitHeader(),
                 const SizedBox(height: 20),
                 ListenableBuilder(
