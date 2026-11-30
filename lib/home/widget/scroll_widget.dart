@@ -178,7 +178,8 @@ class ScrollWidget extends StatelessWidget {
                 ),
                 Spacer(),
                 TextButton(
-                  onPressed: () { Navigator.push(
+                  onPressed: () {
+                    Navigator.push(
                     context,
                     MaterialPageRoute(
                       builder: (context) => const MuseumsList(),

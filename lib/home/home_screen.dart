@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:athaar_app/home/tabs/home_tab/home_tab.dart';
 import 'package:athaar_app/home/tabs/home_tab/horas_bottom_bar.dart';
+import 'package:athaar_app/home/tabs/home_tab/icons_button/events_list.dart';
 import 'package:athaar_app/home/tabs/horus_tab/horus_tab.dart';
 import 'package:athaar_app/home/tabs/profile_tab/profile_tab.dart';
 import 'package:athaar_app/home/tabs/tickets_tab/tickets_tab.dart';
@@ -46,6 +47,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget buildEventsButton() {
     return ClipRRect(
+
       borderRadius: BorderRadius.circular(22),
       child: BackdropFilter(
         filter: ImageFilter.blur(
@@ -57,7 +59,12 @@ class _HomeScreenState extends State<HomeScreen> {
           child: InkWell(
             borderRadius: BorderRadius.circular(22),
             onTap: () {
-              // Events navigation
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const EventsList(),
+                ),
+              );
             },
             child: Container(
               padding: const EdgeInsets.symmetric(
