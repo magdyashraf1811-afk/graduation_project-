@@ -1,10 +1,10 @@
 import 'dart:convert';
+import 'package:athaar_app/home/tabs/tickets_tab/models/dev_credentials.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import 'api_config.dart';
 import 'api_exception.dart';
-import 'dev_credentials.dart';
 
 class AuthService {
   AuthService._();
@@ -65,10 +65,11 @@ class AuthService {
         await login(DevCredentials.email, DevCredentials.password);
       } on ApiException catch (e) {
         if (e.statusCode != 401) rethrow;
-        await register('Menna', DevCredentials.email, DevCredentials.password);
+        await register('Magdy', DevCredentials.email, DevCredentials.password);
         await login(DevCredentials.email, DevCredentials.password);
       }
     }
     return _token!;
   }
 }
+

@@ -22,4 +22,8 @@ class AppImage {
   static const String eventsIcon = "assets/icons/events_icon.png";
   static const String locationIcon = "assets/icons/location_icon.png";
   static const String appBarImage = "assets/image/carved_photo.png";
+  static const String leftCornerImage = "assets/image/left_corner.png";
+  static const String rightCornerImage = "assets/image/right_corner.png";
+  static const String eventBackGroundImage = "assets/image/event_background.png";
+  static const String bottomImage = "assets/image/bottom_screen.png";
 }

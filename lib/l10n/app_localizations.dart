@@ -328,6 +328,12 @@ abstract class AppLocalizations {
   /// **'Feature Museums'**
   String get feature_museums;
 
+  /// No description provided for @feature_landmarks.
+  ///
+  /// In en, this message translates to:
+  /// **'Feature Landmarks'**
+  String get feature_landmarks;
+
   /// No description provided for @islamic_arts_museum.
   ///
   /// In en, this message translates to:
