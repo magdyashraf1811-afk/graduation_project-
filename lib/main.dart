@@ -146,11 +146,9 @@ class MyApp extends StatelessWidget {
         AppRoutes.bookingTab: (context) =>
             TicketsTab(),
 
-        AppRoutes.museumsDetailsScreen: (context) =>
-            MuseumDetailsScreen(
-              image: 'assets/images/grand_museum.png',
-              title: 'Grand Egyptian Museum',
-            ),
+        AppRoutes.museumsDetailsScreen: (context) {
+          return const MuseumsList();
+        },
 
       },
 
