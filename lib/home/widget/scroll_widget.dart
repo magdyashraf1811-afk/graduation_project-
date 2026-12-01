@@ -1,6 +1,9 @@
+
 import 'package:animations/animations.dart';
-import 'package:athaar_app/home/tabs/home_tab/icons_button/museums_list.dart';
 import 'package:athaar_app/home/tabs/home_tab/icons_button/musuem_details.dart';
+import 'package:athaar_app/home/tabs/home_tab/icons_button/museums_list.dart';
+import 'package:athaar_app/home/tabs/home_tab/model/museum_model.dart';
+import 'package:athaar_app/home/tabs/home_tab/model/museum_service.dart';
 import 'package:athaar_app/home/widget/custom_text_form_field.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -13,8 +16,27 @@ import '../../utils/app_routes.dart';
 import '../../utils/app_style.dart';
 import 'list_view_widget.dart';
 
-class ScrollWidget extends StatelessWidget {
+class ScrollWidget extends StatefulWidget {
   const ScrollWidget({super.key});
+
+  @override
+  State<ScrollWidget> createState() => _ScrollWidgetState();
+}
+
+class _ScrollWidgetState extends State<ScrollWidget> {
+  late Future<List<MuseumModel>> museumsFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    museumsFuture = MuseumService.getHomeFeaturedMuseums();
+  }
+
+  void retryLoading() {
+    setState(() {
+      museumsFuture = MuseumService.getHomeFeaturedMuseums();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -22,25 +44,28 @@ class ScrollWidget extends StatelessWidget {
     final width = MediaQuery.of(context).size.width;
 
     final themeProvider = Provider.of<AppThemeProvider>(context);
-
     final isDark = themeProvider.isDarkMode();
+
+    final localizations = AppLocalizations.of(context)!;
 
     return SliverToBoxAdapter(
       child: Padding(
         padding: const EdgeInsets.only(top: 6),
         child: Column(
-          spacing: height * 0.02,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            SizedBox(height: height * 0.02),
+
+            // Search
             CustomTextFormField(
               filled: true,
-              fillColor: themeProvider.isDarkMode()
+              fillColor: isDark
                   ? AppColors.darkColor
                   : AppColors.whiteColor,
-              borderSideColor: themeProvider.isDarkMode()
+              borderSideColor: isDark
                   ? AppColors.goldAccentColor
                   : AppColors.beigeColor,
-              hintText: AppLocalizations.of(context)!.search,
+              hintText: localizations.search,
               hintStyle: AppStyle.bold16lightGray,
               prefixIcon: Icon(
                 Icons.search_outlined,
@@ -48,97 +73,148 @@ class ScrollWidget extends StatelessWidget {
               ),
             ),
 
-            // Featured Museums
+            SizedBox(height: height * 0.02),
+
+            // Featured Museums Title
             Row(
-              spacing: width * 0.01,
               children: [
                 Icon(
                   Icons.account_balance_outlined,
                   color: AppColors.primaryColor,
                   size: 25,
                 ),
+                SizedBox(width: width * 0.01),
                 Text(
-                  AppLocalizations.of(context)!.feature_museums,
-                  style: isDark ? AppStyle.bold18White : AppStyle.bold18Black,
+                  localizations.feature_museums,
+                  style: isDark
+                      ? AppStyle.bold18White
+                      : AppStyle.bold18Black,
                 ),
-                Spacer(),
+                const Spacer(),
                 TextButton(
-                  onPressed: () { Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const MuseumsList(),
-                    ),
-                  );
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const MuseumsList(),
+                      ),
+                    );
                   },
                   child: Text(
-                    AppLocalizations.of(context)!.see_all,
+                    localizations.see_all,
                     style: AppStyle.bold14Primary,
                   ),
                 ),
               ],
             ),
 
-            OpenContainer(
-              transitionDuration: const Duration(milliseconds: 700),
-              transitionType: ContainerTransitionType.fade,
+            // Featured Museums API
+            FutureBuilder<List<MuseumModel>>(
+              future: museumsFuture,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState ==
+                    ConnectionState.waiting) {
+                  return const SizedBox(
+                    height: 171,
+                    child: Center(
+                      child: CircularProgressIndicator(
+                        color: Color(0xffd4af37),
+                      ),
+                    ),
+                  );
+                }
 
-              closedElevation: 0,
-              openElevation: 0,
+                if (snapshot.hasError) {
+                  return SizedBox(
+                    height: 171,
+                    child: Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(
+                            Icons.wifi_off,
+                            color: Colors.grey,
+                            size: 28,
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Failed to load museums',
+                            style: TextStyle(color: Colors.grey),
+                          ),
+                          TextButton(
+                            onPressed: retryLoading,
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }
 
-              closedColor: Colors.transparent,
-              openColor: Theme.of(context).scaffoldBackgroundColor,
+                final museums = snapshot.data ?? [];
 
-              closedShape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-              ),
+                if (museums.isEmpty) {
+                  return const SizedBox(
+                    height: 171,
+                    child: Center(
+                      child: Text('No featured museums found'),
+                    ),
+                  );
+                }
 
-              openShape: const RoundedRectangleBorder(
-                borderRadius: BorderRadius.zero,
-              ),
-
-              openBuilder: (context, action) {
-                return MuseumDetailsScreen(
-                  image: AppImage.grandMuseumImage,
-                  title: AppLocalizations.of(context)!.grand_egyption_museum,
-                );
-              },
-
-              closedBuilder: (context, openContainer) {
                 return ListViewWidget(
                   size: 30,
                   style: AppStyle.bold16White,
                   height: 171,
                   itemWidth: 320,
-                  images: [
-                    AppImage.grandMuseumImage,
-                    AppImage.graecoRomanMuseumImage,
-                    AppImage.islamicArtMuseumImage,
-                  ],
-                  titles: [
-                    AppLocalizations.of(context)!.grand_egyption_museum,
-                    AppLocalizations.of(context)!.graeco_roman_museum,
-                    AppLocalizations.of(context)!.islamic_arts_museum,
-                  ],
-                  onImageTap: openContainer,
+                  museumIds: museums
+                      .map((museum) => museum.id)
+                      .toList(),
+                  images: museums
+                      .map((museum) => museum.image)
+                      .toList(),
+                  titles: museums
+                      .map((museum) => museum.name)
+                      .toList(),
+                  onMuseumTap: (museumId) {
+
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) {
+                          return MuseumDetailsScreen(
+                            museumId: museumId,
+                          );
+                        },
+                      ),
+                    );
+                  },
                 );
               },
             ),
 
+            SizedBox(height: height * 0.025),
+
             // Nearby Museums
             Row(
-              spacing: width * 0.01,
               children: [
                 Icon(
                   Icons.location_on_outlined,
                   color: AppColors.primaryColor,
                   size: 25,
                 ),
+                SizedBox(width: width * 0.01),
                 Text(
-                  AppLocalizations.of(context)!.near,
-                  style: isDark ? AppStyle.bold18White : AppStyle.bold18Black,
+                  localizations.near,
+                  style: isDark
+                      ? AppStyle.bold18White
+                      : AppStyle.bold18Black,
                 ),
               ],
             ),
+
+            const SizedBox(height: 10),
+
             InkWell(
               onTap: () {
                 Navigator.pushReplacementNamed(
@@ -158,42 +234,49 @@ class ScrollWidget extends StatelessWidget {
                   AppImage.islamicArtMuseumImage,
                 ],
                 titles: [
-                  AppLocalizations.of(context)!.grand_egyption_museum,
-                  AppLocalizations.of(context)!.graeco_roman_museum,
-                  AppLocalizations.of(context)!.islamic_arts_museum,
+                  localizations.grand_egyption_museum,
+                  localizations.graeco_roman_museum,
+                  localizations.islamic_arts_museum,
                 ],
               ),
             ),
+
+            SizedBox(height: height * 0.025),
+
+            // Featured Landmarks Title
             Row(
-              spacing: width * 0.01,
               children: [
                 Icon(
                   Icons.account_balance_outlined,
                   color: AppColors.primaryColor,
                   size: 25,
                 ),
+                SizedBox(width: width * 0.01),
                 Text(
-                  AppLocalizations.of(context)!.feature_landmarks,
-                  style: isDark ? AppStyle.bold18White : AppStyle.bold18Black,
+                  localizations.feature_landmarks,
+                  style: isDark
+                      ? AppStyle.bold18White
+                      : AppStyle.bold18Black,
                 ),
-                Spacer(),
+                const Spacer(),
                 TextButton(
                   onPressed: () {
                     Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const MuseumsList(),
-                    ),
-                  );
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const MuseumsList(),
+                      ),
+                    );
                   },
                   child: Text(
-                    AppLocalizations.of(context)!.see_all,
+                    localizations.see_all,
                     style: AppStyle.bold14Primary,
                   ),
                 ),
-
               ],
             ),
+
+            // Featured Landmarks
             ListViewWidget(
               size: 30,
               style: AppStyle.bold16White,
@@ -206,12 +289,13 @@ class ScrollWidget extends StatelessWidget {
                 AppImage.islamicArtMuseumImage,
               ],
               titles: [
-                AppLocalizations.of(context)!.grand_egyption_museum,
-                AppLocalizations.of(context)!.graeco_roman_museum,
-                AppLocalizations.of(context)!.islamic_arts_museum,
+                localizations.grand_egyption_museum,
+                localizations.graeco_roman_museum,
+                localizations.islamic_arts_museum,
               ],
             ),
 
+            const SizedBox(height: 20),
           ],
         ),
       ),
