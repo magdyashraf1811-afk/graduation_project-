@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../models/ticket_type.dart';
+import '../../models/ticket_type.dart';
 import 'ticket_type_option.dart';
 
 /// الـ 3 كروت جنب بعض: Regular / With Robot / Self-guided

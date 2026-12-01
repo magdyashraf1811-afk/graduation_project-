@@ -1,8 +1,8 @@
-import 'package:athaar_app/home/tabs/tickets_tab/widgets/tickets_info_row.dart';
+import 'package:athaar_app/home/tabs/tickets_tab/widgets/ticket/tickets_info_row.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:athaar_app/utils/app_colors.dart';
-import '../models/ticket_model1.dart';
-import '../models/ticket_model1.dart';
+import '../../models/ticket_model1.dart';
+import '../../models/ticket_model1.dart';
 import 'outlined_pill_button.dart';
 import 'tickets_info_row.dart';
 import 'ticket_qr_section.dart';

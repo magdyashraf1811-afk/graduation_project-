@@ -3,10 +3,10 @@ import 'package:athaar_app/providers/tickets_provider.dart';
 import 'models/ticket_model1.dart';
 import 'models/ticket_type.dart';
 import 'scan_artifact_screen.dart';
-import 'widgets/booking_tabs.dart';
-import 'widgets/continue_payment_button.dart';
-import 'widgets/ticket_card.dart';
-import 'widgets/visit_header.dart';
+import 'widgets/ticket/booking_tabs.dart';
+import 'widgets/ticket/continue_payment_button.dart';
+import 'widgets/ticket/ticket_card.dart';
+import 'widgets/ticket/visit_header.dart';
 
 /// شاشة "My Ticket": بتعرض كل التذاكر اللي اتحجزت تحت بعض (الأحدث فوق)
 class BookYourVisitScreen2 extends StatelessWidget {
