@@ -1,25 +1,26 @@
-
-import 'package:material_ui/material_ui.dart';
-
+import 'package:flutter/material.dart';
+import 'package:athaar_app/providers/tickets_provider.dart';
 import 'models/ticket_model1.dart';
 import 'models/ticket_type.dart';
-
+import 'scan_artifact_screen.dart';
 import 'widgets/booking_tabs.dart';
 import 'widgets/continue_payment_button.dart';
 import 'widgets/ticket_card.dart';
 import 'widgets/visit_header.dart';
 
-import 'scan_artifact_screen.dart';
-
+/// شاشة "My Ticket": بتعرض كل التذاكر اللي اتحجزت تحت بعض (الأحدث فوق)
 class BookYourVisitScreen2 extends StatelessWidget {
+  /// آخر تذكرة اتحجزت (بنستعملها لو القايمة فاضية لأي سبب)
   final TicketModel ticket;
-  final bool showBackButton;
 
-  const BookYourVisitScreen2({
-    super.key,
-    required this.ticket,
-    this.showBackButton = false,
-  });
+  const BookYourVisitScreen2({super.key, required this.ticket});
+
+  void _startSelfGuidedTour(BuildContext context) {
+    // rootNavigator: عشان الشاشة تفتح كاملة فوق الـ bottom bar
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute(builder: (_) => const ScanArtifactScreen()),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -32,59 +33,38 @@ class BookYourVisitScreen2 extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Back Button
-                if (showBackButton) ...[
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: IconButton(
-                      onPressed: () {
-                        Navigator.pop(context);
-                      },
-                      icon: const Icon(
-                        Icons.arrow_back_ios_new,
-                        color: Color(0xFFD4AF37),
-                      ),
-                    ),
-                  ),
-                ],
-
                 const VisitHeader(),
-
                 const SizedBox(height: 20),
-
                 BookingTabs(
                   isMyBookingSelected: true,
-                  onBookNewTap: () {
-                    Navigator.pop(context);
+                  // رجوع لشاشة الحجز (بتبدأ من الخطوة 1)
+                  onBookNewTap: () => Navigator.pop(context),
+                ),
+                const SizedBox(height: 20),
+                ListenableBuilder(
+                  listenable: TicketsProvider.instance,
+                  builder: (context, _) {
+                    final saved = TicketsProvider.instance.tickets;
+                    // الأحدث فوق
+                    final all =
+                    saved.isEmpty ? [ticket] : saved.reversed.toList();
+                    return Column(
+                      children: [
+                        for (final t in all) ...[
+                          TicketCard(ticket: t),
+                          if (t.type == TicketType.selfGuided) ...[
+                            const SizedBox(height: 12),
+                            ContinuePaymentButton(
+                              label: 'Start Self-Guided Tour',
+                              onPressed: () => _startSelfGuidedTour(context),
+                            ),
+                          ],
+                          const SizedBox(height: 20),
+                        ],
+                      ],
+                    );
                   },
                 ),
-
-                const SizedBox(height: 20),
-
-                TicketCard(
-                  ticket: ticket,
-                  onViewTicket: () {},
-                  onShareBooking: () {},
-                ),
-
-                if (ticket.type == TicketType.selfGuided) ...[
-                  const SizedBox(height: 20),
-
-                  ContinuePaymentButton(
-                    label: 'Start Self-Guided Tour',
-                    onPressed: () {
-                      Navigator.of(
-                        context,
-                        rootNavigator: true,
-                      ).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                          const ScanArtifactScreen(),
-                        ),
-                      );
-                    },
-                  ),
-                ],
               ],
             ),
           ),

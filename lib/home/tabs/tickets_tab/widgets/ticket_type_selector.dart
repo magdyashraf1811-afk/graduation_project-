@@ -1,7 +1,9 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
+
 import '../models/ticket_type.dart';
 import 'ticket_type_option.dart';
 
+/// الـ 3 كروت جنب بعض: Regular / With Robot / Self-guided
 class TicketTypeSelector extends StatelessWidget {
   final TicketType selected;
   final ValueChanged<TicketType> onChanged;
@@ -12,44 +14,43 @@ class TicketTypeSelector extends StatelessWidget {
     required this.onChanged,
   });
 
+  static const _items = <_Item>[
+    _Item(TicketType.regular, Icons.confirmation_number_outlined, 'Regular',
+        'Explore at\nyour own pace'),
+    _Item(TicketType.robot, Icons.smart_toy_outlined, 'With Robot',
+        'A robot guide\njoins you'),
+    _Item(TicketType.selfGuided, Icons.qr_code_scanner, 'Self-guided',
+        'Scan artifacts\nand learn'),
+  ];
+
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Choose Ticket Type',
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
-            color: Colors.white70,
-          ),
-        ),
-        const SizedBox(height: 6),
-        TicketTypeOption(
-          icon: Icons.confirmation_num_outlined,
-          title: 'Regular Ticket',
-          subtitle: 'Enter and explore at your own pace',
-          selected: selected == TicketType.regular,
-          onTap: () => onChanged(TicketType.regular),
-        ),
-        const SizedBox(height: 10),
-        TicketTypeOption(
-          icon: Icons.smart_toy_outlined,
-          title: 'Ticket with Robot',
-          subtitle: 'A robot guide accompanies your visit',
-          selected: selected == TicketType.robot,
-          onTap: () => onChanged(TicketType.robot),
-        ),
-        const SizedBox(height: 10),
-        TicketTypeOption(
-          icon: Icons.document_scanner_outlined,
-          title: 'Self-Guided Ticket',
-          subtitle: 'Scan artifacts and learn about them',
-          selected: selected == TicketType.selfGuided,
-          onTap: () => onChanged(TicketType.selfGuided),
-        ),
-      ],
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < _items.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            Expanded(
+              child: TicketTypeOption(
+                icon: _items[i].icon,
+                title: _items[i].title,
+                subtitle: _items[i].subtitle,
+                selected: selected == _items[i].type,
+                onTap: () => onChanged(_items[i].type),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
+}
+
+class _Item {
+  final TicketType type;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  const _Item(this.type, this.icon, this.title, this.subtitle);
 }
