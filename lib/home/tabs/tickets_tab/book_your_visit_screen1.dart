@@ -5,16 +5,21 @@ import 'package:athaar_app/api/bookings_service.dart';
 import 'package:athaar_app/providers/tickets_provider.dart';
 import 'book_your_visit_screen2.dart';
 import 'models/museum_option.dart';
+import 'models/nationality_option.dart';
+import 'models/ticket_category.dart';
 import 'models/ticket_model1.dart';
 import 'models/ticket_type.dart';
-import 'widgets/booking_tabs.dart';
-import 'widgets/choice_tabs.dart';
-import 'widgets/continue_payment_button.dart';
-import 'widgets/ticket_type_selector.dart';
-import 'widgets/visit_date_field.dart';
-import 'widgets/visit_dropdown_field.dart';
-import 'widgets/visit_header.dart';
-import 'widgets/visit_time_selector.dart';
+import 'widgets/booking/booking_progress_bar.dart';
+import 'widgets/booking/step_action_button.dart';
+import 'widgets/booking/step_header.dart';
+import 'widgets/booking/ticket_category_tabs.dart';
+import 'widgets/booking/ticket_type_selector.dart';
+import 'widgets/booking/view_tickets_button.dart';
+import 'widgets/booking/visit_date_field.dart';
+import 'widgets/booking/visit_dropdown_field.dart';
+import 'widgets/booking/visit_time_selector.dart';
+import 'widgets/booking/visitor_counters_card.dart';
+import 'widgets/important_info_dialog.dart';
 
 class BookYourVisitScreen1 extends StatefulWidget {
   /// true لما الشاشة تتفتح من تفاصيل المتحف (محتاجة زرار رجوع)
@@ -27,20 +32,48 @@ class BookYourVisitScreen1 extends StatefulWidget {
 }
 
 class _BookYourVisitScreen1State extends State<BookYourVisitScreen1> {
+  int _step = 1; // 1 = Visit details، 2 = Who is visiting?
+
+  // ---- الخطوة 1 ----
   TicketType _selectedType = TicketType.regular;
   MuseumOption? _selectedMuseum;
-  TourLanguageOption? _selectedLanguage;
   DateTime? _selectedDate;
   String _selectedTime = VisitTimeSelector.times.first;
   Set<String> _fullTimes = {}; // الأوقات المقفولة (من الـ API)
-  bool _isEgyptian = true;
-  bool _isStudent = false;
+
+  // ---- الخطوة 2 ----
+  int _adults = 1;
+  int _children = 0;
+  int _students = 0;
+  TicketCategory _category = TicketCategory.egyptian; // بتحدد الأسعار
+  NationalityOption? _nationality; // جنسية الزائر من القايمة
+  TourLanguageOption? _selectedLanguage;
+
   bool _booking = false; // عشان نمنع الدوس مرتين
 
-  /// نوع الزائر اللي بيظهر في التذكرة
+  int get _totalVisitors => _adults + _children + _students;
+  bool get _isEgyptian => _category == TicketCategory.egyptian;
+
+  /// اللغة مطلوبة للروبوت والـ Self-guided بس (العادية مش محتاجاها)
+  bool get _needsLanguage => _selectedType != TicketType.regular;
+
+  /// الوصف اللي بيظهر في التذكرة
   String get _visitorType {
-    if (!_isEgyptian) return 'Foreigner';
-    return _isStudent ? 'Student' : 'Egyptian';
+    final who = _category.label;
+    final n = _totalVisitors;
+    return '$who · $n ${n == 1 ? 'visitor' : 'visitors'}';
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    // لما الشاشة تتفتح من "Book Now" في تفاصيل المتحف (الشاشة بتتبني وقتها بالظبط).
+    // أما لما ندخل من تاب Tickets، النافذة بتتفتح من home_screen.dart.
+    if (widget.showBackButton) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ImportantInfoDialog.show(context);
+      });
+    }
   }
 
   void _showMessage(String text) {
@@ -50,6 +83,8 @@ class _BookYourVisitScreen1State extends State<BookYourVisitScreen1> {
       SnackBar(content: Text(text)),
     );
   }
+
+  // ======================= الأوقات المقفولة =======================
 
   /// بتحدّث الأوقات المقفولة، ولو الوقت المختار اتقفل بتنقل لأول وقت متاح
   void _setFullTimes(Set<String> fullTimes) {
@@ -93,6 +128,8 @@ class _BookYourVisitScreen1State extends State<BookYourVisitScreen1> {
     }
   }
 
+  // ======================= التذكرة والحجز =======================
+
   TicketModel _buildTicket({String? bookingRef}) {
     final museum = _selectedMuseum ?? MuseumOption.all.first;
     final language = _selectedLanguage ?? TourLanguageOption.all.first;
@@ -102,7 +139,8 @@ class _BookYourVisitScreen1State extends State<BookYourVisitScreen1> {
           ? VisitDateField.format(_selectedDate!)
           : 'Nov 15,2026',
       time: _selectedTime,
-      language: language.label,
+      // التذكرة العادية من غير لغة جولة
+      language: _needsLanguage ? language.label : 'Self-paced',
       visitorType: _visitorType,
       imageAsset: museum.imageAsset,
       bookingRef: bookingRef ?? _localBookingRef(museum),
@@ -114,13 +152,29 @@ class _BookYourVisitScreen1State extends State<BookYourVisitScreen1> {
   String _localBookingRef(MuseumOption museum) =>
       '${museum.refPrefix}-${DateTime.now().millisecondsSinceEpoch}';
 
+  /// بتفتح شاشة التذاكر. بنرجّع الشاشة للخطوة 1 قبل ما نفتح، عشان لما ندوس
+  /// Book a New Ticket ونرجع، نلاقي الخطوة الأولى مش التانية.
   void _openTicketScreen(TicketModel ticket) {
+    setState(() => _step = 1);
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => BookYourVisitScreen2(ticket: ticket),
       ),
     );
+  }
+
+  /// Next: نتأكد من بيانات الخطوة 1 وبعدين نروح للخطوة 2
+  void _goNext() {
+    if (_selectedMuseum == null) {
+      _showMessage('Please choose a museum');
+      return;
+    }
+    if (_selectedDate == null) {
+      _showMessage('Please choose a visit date');
+      return;
+    }
+    setState(() => _step = 2);
   }
 
   /// Continue: الروبوت بيتحجز من السيرفر، والباقي محلي لسه
@@ -133,7 +187,7 @@ class _BookYourVisitScreen1State extends State<BookYourVisitScreen1> {
       _showMessage('Please choose a visit date');
       return;
     }
-    if (_selectedLanguage == null) {
+    if (_needsLanguage && _selectedLanguage == null) {
       _showMessage('Please choose a tour language');
       return;
     }
@@ -150,7 +204,7 @@ class _BookYourVisitScreen1State extends State<BookYourVisitScreen1> {
           uiTime: _selectedTime,
           tourType: 'robot',
           isEgyptian: _isEgyptian,
-          isStudent: _isStudent,
+          isStudent: _students > 0,
           tourLanguage: _selectedLanguage!.apiValue,
         );
         ticket = _buildTicket(bookingRef: qr); // الـ QR من السيرفر
@@ -176,7 +230,26 @@ class _BookYourVisitScreen1State extends State<BookYourVisitScreen1> {
     }
 
     TicketsProvider.instance.addTicket(ticket);
+    _resetForm(); // الحجز الجديد يبدأ من الصفر
     _openTicketScreen(ticket);
+  }
+
+  /// بتفضّي كل اختيارات الحجز وترجّع الشاشة للخطوة 1
+  void _resetForm() {
+    setState(() {
+      _step = 1;
+      _selectedType = TicketType.regular;
+      _selectedMuseum = null;
+      _selectedDate = null;
+      _selectedTime = VisitTimeSelector.times.first;
+      _fullTimes = {};
+      _adults = 1;
+      _children = 0;
+      _students = 0;
+      _category = TicketCategory.egyptian;
+      _nationality = null;
+      _selectedLanguage = null;
+    });
   }
 
   void _openMyBooking() {
@@ -184,121 +257,248 @@ class _BookYourVisitScreen1State extends State<BookYourVisitScreen1> {
     _openTicketScreen(tickets.isNotEmpty ? tickets.last : _buildTicket());
   }
 
+  // ======================= العدّادات =======================
+
+  void _onCounterChanged(VisitorKind kind, int value) {
+    setState(() {
+      switch (kind) {
+        case VisitorKind.adult:
+          _adults = value;
+        case VisitorKind.child:
+          _children = value;
+        case VisitorKind.student:
+          _students = value;
+      }
+    });
+  }
+
+  /// "View Discounts & Free Admission"
+  /// TODO: ابعتي لي تفاصيل الخصومات والدخول المجاني وأحطها هنا.
+  void _showDiscountsInfo() {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: const Color(0xFF171717),
+        title: const Text(
+          'Discounts & Free Admission',
+          style: TextStyle(color: Colors.white, fontSize: 18),
+        ),
+        content: const Text(
+          'Details will be available soon.',
+          style: TextStyle(color: Color(0xFFB0B0B0)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text(
+              'Close',
+              style: TextStyle(color: Color(0xFFE6B84A)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ======================= الواجهة =======================
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: SafeArea(
-        child: SingleChildScrollView(
+    return PopScope(
+      // في الخطوة 2: زرار الرجوع بتاع السيستم بيرجّع للخطوة 1 مش بيقفل الشاشة
+      canPop: _step == 1,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _step = 1);
+      },
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        body: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // زرار الرجوع: بيظهر بس لما الشاشة تتفتح من تفاصيل المتحف
-                if (widget.showBackButton)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: IconButton(
-                      padding: EdgeInsets.zero,
-                      onPressed: () => Navigator.pop(context),
-                      icon: const Icon(
-                        Icons.arrow_back_ios_new_outlined,
-                        color: Color(0xFFE6B84A),
-                      ),
-                    ),
-                  ),
-                const VisitHeader(),
-                const SizedBox(height: 20),
-                ListenableBuilder(
-                  listenable: TicketsProvider.instance,
-                  builder: (context, _) => BookingTabs(
-                    isMyBookingSelected: false,
-                    showMyBooking: TicketsProvider.instance.tickets.isNotEmpty,
-                    onMyBookingTap: _openMyBooking,
+                BookingProgressBar(step: _step),
+                const SizedBox(height: 18),
+                Expanded(
+                  child: SingleChildScrollView(
+                    key: ValueKey(_step), // كل خطوة تبدأ من فوق
+                    child: _step == 1 ? _buildStep1() : _buildStep2(),
                   ),
                 ),
-                const SizedBox(height: 20),
-                TicketTypeSelector(
-                  selected: _selectedType,
-                  onChanged: (type) {
-                    setState(() => _selectedType = type);
-                    _refreshSlots();
-                  },
-                ),
-                const SizedBox(height: 20),
-                VisitDropdownField<MuseumOption>(
-                  label: 'Choose a Museum',
-                  placeholder: 'Select your destination',
-                  icon: Icons.account_balance,
-                  options: MuseumOption.all,
-                  value: _selectedMuseum,
-                  labelOf: (m) => m.name,
-                  onChanged: (museum) {
-                    setState(() => _selectedMuseum = museum);
-                    _refreshSlots(); // الأوقات بتتحدث للمتحف الجديد
-                  },
-                ),
-                const SizedBox(height: 20),
-                const _SectionLabel('Select Date'),
-                VisitDateField(
-                  selectedDate: _selectedDate,
-                  onChanged: (date) {
-                    setState(() => _selectedDate = date);
-                    _refreshSlots();
-                  },
-                ),
-                const SizedBox(height: 20),
-                const _SectionLabel('Select Time'),
-                VisitTimeSelector(
-                  selected: _selectedTime,
-                  unavailable: _fullTimes,
-                  onChanged: (time) => setState(() => _selectedTime = time),
-                ),
-                const SizedBox(height: 20),
-                VisitDropdownField<TourLanguageOption>(
-                  label: 'Tour Language',
-                  placeholder: 'Choose your tour language',
-                  icon: Icons.translate,
-                  options: TourLanguageOption.all,
-                  value: _selectedLanguage,
-                  labelOf: (l) => l.label,
-                  onChanged: (lang) => setState(() => _selectedLanguage = lang),
-                ),
-                const SizedBox(height: 20),
-                const _SectionLabel('Nationality'),
-                ChoiceTabs(
-                  options: const ['Egyptian', 'Foreign'],
-                  selectedIndex: _isEgyptian ? 0 : 1,
-                  onChanged: (index) => setState(() {
-                    _isEgyptian = index == 0;
-                    if (!_isEgyptian) _isStudent = false;
-                  }),
-                ),
-                const SizedBox(height: 20),
-                const _SectionLabel('Are you a Student?'),
-                ChoiceTabs(
-                  options: const ['Yes', 'No'],
-                  // لو أجنبي: مفيش اختيار والتابة مقفولة
-                  selectedIndex: !_isEgyptian ? -1 : (_isStudent ? 0 : 1),
-                  enabled: _isEgyptian,
-                  onChanged: (index) => setState(() => _isStudent = index == 0),
-                ),
-                if (!_isEgyptian)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 8),
-                    child: Text(
-                      'Student tickets are available for Egyptian visitors only',
-                      style: TextStyle(color: Colors.grey, fontSize: 11),
-                    ),
+                const SizedBox(height: 12),
+                if (_step == 1)
+                  StepActionButton(label: 'Next', onPressed: _goNext)
+                else
+                  StepActionButton(
+                    label: 'Continue',
+                    onPressed: _bookTicket,
+                    loading: _booking,
                   ),
-                const SizedBox(height: 24),
-                ContinuePaymentButton(onPressed: _bookTicket),
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildStep1() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        StepHeader(
+          step: 1,
+          title: 'Book your',
+          highlight: 'museum visit',
+          subtitle: 'Plan your journey through Egyptian history',
+          onBack: widget.showBackButton ? () => Navigator.pop(context) : null,
+        ),
+        const SizedBox(height: 20),
+        // View My Tickets: قبل نوع التذكرة، وبيظهر بس لو فيه تذكرة محجوزة
+        ListenableBuilder(
+          listenable: TicketsProvider.instance,
+          builder: (context, _) {
+            if (TicketsProvider.instance.tickets.isEmpty) {
+              return const SizedBox.shrink();
+            }
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 20),
+              child: ViewTicketsButton(onPressed: _openMyBooking),
+            );
+          },
+        ),
+        const _SectionLabel('Ticket type'),
+        TicketTypeSelector(
+          selected: _selectedType,
+          onChanged: (type) {
+            setState(() => _selectedType = type);
+            _refreshSlots();
+          },
+        ),
+        const SizedBox(height: 22),
+        VisitDropdownField<MuseumOption>(
+          label: 'Museum',
+          placeholder: 'Select your destination',
+          icon: Icons.account_balance,
+          options: MuseumOption.all,
+          value: _selectedMuseum,
+          labelOf: (m) => m.name,
+          onChanged: (museum) {
+            setState(() => _selectedMuseum = museum);
+            _refreshSlots(); // الأوقات بتتحدث للمتحف الجديد
+          },
+        ),
+        const SizedBox(height: 22),
+        const _SectionLabel('Date'),
+        VisitDateField(
+          selectedDate: _selectedDate,
+          onChanged: (date) {
+            setState(() => _selectedDate = date);
+            _refreshSlots();
+          },
+        ),
+        const SizedBox(height: 22),
+        const _SectionLabel('Time'),
+        VisitTimeSelector(
+          selected: _selectedTime,
+          unavailable: _fullTimes,
+          onChanged: (time) => setState(() => _selectedTime = time),
+        ),
+        const SizedBox(height: 12),
+      ],
+    );
+  }
+
+  Widget _buildStep2() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        StepHeader(
+          step: 2,
+          title: 'Who is',
+          highlight: 'visiting?',
+          subtitle: 'Pick a ticket category and how many of each',
+          onBack: () => setState(() => _step = 1),
+        ),
+        const SizedBox(height: 20),
+        Row(
+          children: [
+            const Expanded(child: _SectionLabel('Select ticket')),
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: const Color(0x26E6B84A),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                '$_totalVisitors ${_totalVisitors == 1 ? 'visitor' : 'visitors'}',
+                style: const TextStyle(
+                  color: Color(0xFFE6B84A),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+        TicketCategoryTabs(
+          selected: _category,
+          onChanged: (TicketCategory category) => setState(() {
+            _category = category;
+            if (category == TicketCategory.egyptian) _nationality = null;
+          }),
+        ),
+        const SizedBox(height: 12),
+        GestureDetector(
+          onTap: _showDiscountsInfo,
+          child: const Text(
+            'View Discounts & Free Admission',
+            style: TextStyle(
+              color: Color(0xFFE6B84A),
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              decoration: TextDecoration.underline,
+              decorationColor: Color(0xFFE6B84A),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        VisitorCountersCard(
+          adultCount: _adults,
+          childCount: _children,
+          studentCount: _students,
+          category: _category,
+          onChanged: _onCounterChanged,
+        ),
+        // الجنسية بتظهر بس مع Other Nationality و Expatriate
+        if (!_isEgyptian) ...[
+          const SizedBox(height: 22),
+          VisitDropdownField<NationalityOption>(
+            label: 'Nationality',
+            placeholder: 'Select your nationality',
+            icon: Icons.public,
+            options: NationalityOption.all,
+            value: _nationality,
+            labelOf: (n) => n.name,
+            onChanged: (n) => setState(() => _nationality = n),
+          ),
+        ],
+        // اللغة بتظهر للروبوت والـ Self-guided بس
+        if (_needsLanguage) ...[
+          const SizedBox(height: 22),
+          VisitDropdownField<TourLanguageOption>(
+            label: 'Tour language',
+            placeholder: 'Choose your tour language',
+            icon: Icons.translate,
+            options: TourLanguageOption.all,
+            value: _selectedLanguage,
+            labelOf: (l) => l.label,
+            onChanged: (lang) => setState(() => _selectedLanguage = lang),
+          ),
+        ],
+        const SizedBox(height: 12),
+      ],
     );
   }
 }

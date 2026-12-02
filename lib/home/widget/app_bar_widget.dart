@@ -17,7 +17,7 @@ class AppBarWidget extends StatelessWidget {
       floating: true,
       snap: true,
       pinned: true,
-      backgroundColor: themeProvider.isDarkMode()? Colors.black:AppColors.beigeDesertColor,
+      backgroundColor: themeProvider.isDarkMode()?AppColors.navy:AppColors.beigeDesertColor,
       toolbarHeight: 90,
       automaticallyImplyLeading: false,
 

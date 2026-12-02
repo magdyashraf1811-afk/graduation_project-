@@ -1,13 +1,14 @@
-
-import 'package:animations/animations.dart';
+import 'package:athaar_app/home/tabs/home_tab/icons_button/landmarks_details.dart';
+import 'package:athaar_app/home/tabs/home_tab/icons_button/landmarks_list.dart';
 import 'package:athaar_app/home/tabs/home_tab/icons_button/musuem_details.dart';
 import 'package:athaar_app/home/tabs/home_tab/icons_button/museums_list.dart';
+import 'package:athaar_app/home/tabs/home_tab/model/landmark_model.dart';
+import 'package:athaar_app/home/tabs/home_tab/model/landmark_service.dart';
 import 'package:athaar_app/home/tabs/home_tab/model/museum_model.dart';
 import 'package:athaar_app/home/tabs/home_tab/model/museum_service.dart';
 import 'package:athaar_app/home/widget/custom_text_form_field.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-
 import '../../l10n/app_localizations.dart';
 import '../../providers/app_theme_provider.dart';
 import '../../utils/app_colors.dart';
@@ -25,16 +26,27 @@ class ScrollWidget extends StatefulWidget {
 
 class _ScrollWidgetState extends State<ScrollWidget> {
   late Future<List<MuseumModel>> museumsFuture;
+  late Future<List<LandmarkModel>> landmarksFuture;
 
   @override
   void initState() {
     super.initState();
+
     museumsFuture = MuseumService.getHomeFeaturedMuseums();
+    landmarksFuture = LandmarkService.getHomeFeaturedLandmarks();
   }
 
+  // Retry Museums
   void retryLoading() {
     setState(() {
       museumsFuture = MuseumService.getHomeFeaturedMuseums();
+    });
+  }
+
+  // Retry Landmarks
+  void retryLandmarksLoading() {
+    setState(() {
+      landmarksFuture = LandmarkService.getHomeFeaturedLandmarks();
     });
   }
 
@@ -176,17 +188,11 @@ class _ScrollWidgetState extends State<ScrollWidget> {
                   titles: museums
                       .map((museum) => museum.name)
                       .toList(),
-                  onMuseumTap: (museumId) {
 
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) {
-                          return MuseumDetailsScreen(
-                            museumId: museumId,
-                          );
-                        },
-                      ),
+                  // OpenContainer -> Museum Details
+                  onOpen: (museumId) {
+                    return MuseumDetailsScreen(
+                      museumId: museumId,
                     );
                   },
                 );
@@ -264,7 +270,7 @@ class _ScrollWidgetState extends State<ScrollWidget> {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => const MuseumsList(),
+                        builder: (context) => const LandmarksList(),
                       ),
                     );
                   },
@@ -276,23 +282,88 @@ class _ScrollWidgetState extends State<ScrollWidget> {
               ],
             ),
 
-            // Featured Landmarks
-            ListViewWidget(
-              size: 30,
-              style: AppStyle.bold16White,
-              icon: Icons.arrow_circle_right_outlined,
-              height: 171,
-              itemWidth: 320,
-              images: [
-                AppImage.grandMuseumImage,
-                AppImage.graecoRomanMuseumImage,
-                AppImage.islamicArtMuseumImage,
-              ],
-              titles: [
-                localizations.grand_egyption_museum,
-                localizations.graeco_roman_museum,
-                localizations.islamic_arts_museum,
-              ],
+            // Featured Landmarks API
+            FutureBuilder<List<LandmarkModel>>(
+              future: landmarksFuture,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState ==
+                    ConnectionState.waiting) {
+                  return const SizedBox(
+                    height: 171,
+                    child: Center(
+                      child: CircularProgressIndicator(
+                        color: Color(0xffd4af37),
+                      ),
+                    ),
+                  );
+                }
+
+                if (snapshot.hasError) {
+                  return SizedBox(
+                    height: 171,
+                    child: Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(
+                            Icons.wifi_off,
+                            color: Colors.grey,
+                            size: 28,
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Failed to load landmarks',
+                            style: TextStyle(color: Colors.grey),
+                          ),
+                          TextButton(
+                            onPressed: retryLandmarksLoading,
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }
+
+                final landmarks = snapshot.data ?? [];
+
+                if (landmarks.isEmpty) {
+                  return const SizedBox(
+                    height: 171,
+                    child: Center(
+                      child: Text('No featured landmarks found'),
+                    ),
+                  );
+                }
+
+                return ListViewWidget(
+                  size: 30,
+                  style: AppStyle.bold16White,
+                  height: 171,
+                  itemWidth: 320,
+
+                  museumIds: landmarks
+                      .map((landmark) => landmark.id)
+                      .toList(),
+
+                  images: landmarks.map((landmark) {
+                    return landmark.images.isNotEmpty
+                        ? landmark.images.first
+                        : '';
+                  }).toList(),
+
+                  titles: landmarks
+                      .map((landmark) => landmark.name)
+                      .toList(),
+
+                  // OpenContainer -> Landmark Details
+                  onOpen: (landmarkId) {
+                    return LandmarkDetailsScreen(
+                      landmarkId: landmarkId,
+                    );
+                  },
+                );
+              },
             ),
 
             const SizedBox(height: 20),

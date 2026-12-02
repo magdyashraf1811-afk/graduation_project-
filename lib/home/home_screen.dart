@@ -5,6 +5,7 @@ import 'package:athaar_app/home/tabs/home_tab/icons_button/events_list.dart';
 import 'package:athaar_app/home/tabs/horus_tab/horus_tab.dart';
 import 'package:athaar_app/home/tabs/profile_tab/profile_tab.dart';
 import 'package:athaar_app/home/tabs/tickets_tab/tickets_tab.dart';
+import 'package:athaar_app/home/tabs/tickets_tab/widgets/important_info_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -157,10 +158,19 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: HorusBottomNavBar(
                     selectedIndex: selectedIndex,
                     onItemSelected: (index) {
+                      final bool cameToTickets =
+                          index == 1 && selectedIndex != 1;
+
                       setState(() {
                         selectedIndex = index;
                         showBar = true;
                       });
+
+                      if (cameToTickets) {
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          ImportantInfoDialog.show(context);
+                        });
+                      }
                     },
                   ),
                 ),
