@@ -1,4 +1,4 @@
-
+import 'package:athaar_app/api/auth_service.dart';
 import 'package:athaar_app/home/splash_screen.dart';
 import 'package:athaar_app/home/tabs/home_tab/icons_button/events_list.dart';
 import 'package:athaar_app/home/tabs/home_tab/icons_button/experience_near_you_screen.dart';
@@ -8,6 +8,7 @@ import 'package:athaar_app/home/tabs/tickets_tab/tickets_tab.dart';
 import 'package:athaar_app/models/scan_apis/api_service.dart';
 import 'package:athaar_app/models/scan_apis/artifact_repository.dart';
 import 'package:athaar_app/providers/app_theme_provider.dart';
+import 'package:athaar_app/providers/tickets_provider.dart';
 import 'package:athaar_app/utils/app_routes.dart';
 import 'package:athaar_app/utils/app_theme.dart';
 import 'package:material_ui/material_ui.dart';
@@ -29,6 +30,12 @@ Future<void> main() async {
 
   final themeProvider = AppThemeProvider();
   await themeProvider.loadTheme();
+
+  // نحمّل توكن اللوجين المحفوظ (عشان مانسجّلش دخول كل مرة)
+  await AuthService.instance.loadSavedToken();
+
+  // نحمّل التذاكر المحفوظة في الموبايل قبل ما التطبيق يفتح
+  await TicketsProvider.instance.load();
 
   runApp(
     MultiProvider(

@@ -20,4 +20,34 @@ class TicketModel {
     required this.bookingRef,
     this.type = TicketType.regular,
   });
+
+  /// بتحوّل التذكرة لـ Map عشان تتخزن في الموبايل
+  Map<String, dynamic> toJson() => {
+    'museumName': museumName,
+    'date': date,
+    'time': time,
+    'language': language,
+    'visitorType': visitorType,
+    'imageAsset': imageAsset,
+    'bookingRef': bookingRef,
+    'type': type.name,
+  };
+
+  /// بترجّع التذكرة من الـ Map المخزّن
+  factory TicketModel.fromJson(Map<String, dynamic> json) {
+    return TicketModel(
+      museumName: json['museumName'] as String? ?? '',
+      date: json['date'] as String? ?? '',
+      time: json['time'] as String? ?? '',
+      language: json['language'] as String? ?? '',
+      visitorType: json['visitorType'] as String? ?? '',
+      imageAsset: json['imageAsset'] as String? ?? '',
+      bookingRef: json['bookingRef'] as String? ?? '',
+      // لو النوع مش معروف نرجع للعادية بدل ما التطبيق يقع
+      type: TicketType.values.firstWhere(
+            (t) => t.name == json['type'],
+        orElse: () => TicketType.regular,
+      ),
+    );
+  }
 }
