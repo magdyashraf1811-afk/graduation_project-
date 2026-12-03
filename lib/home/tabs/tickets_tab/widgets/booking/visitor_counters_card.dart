@@ -3,16 +3,27 @@ import 'package:flutter/material.dart';
 import '../../models/ticket_category.dart';
 
 enum VisitorKind { adult, child, student }
+
+/// 3 كروت للزوار (Adult / Child / Student) بالسعر حسب الفئة المختارة
 class VisitorCountersCard extends StatelessWidget {
   final int adultCount;
   final int childCount;
   final int studentCount;
 
+  /// الفئة المختارة (مصري / جنسية تانية / مقيم) عشان الأسعار
   final TicketCategory category;
+
+  /// الأسعار حسب نوع التذكرة + الفئة
+  final TicketPrices prices;
 
   final void Function(VisitorKind kind, int value) onChanged;
 
-  static const int maxTotal = 10;
+  /// أقصى عدد زوار في الحجز الواحد (مجموع بالغ + طفل + طالب)
+  final int maxTotal;
+
+  /// بتتنفذ لما اليوزر يدوس + وهو وصل للحد الأقصى (لعرض رسالة).
+  /// لو null: زر + بيتقفل لما توصلي للحد.
+  final VoidCallback? onMaxReached;
 
   const VisitorCountersCard({
     super.key,
@@ -20,7 +31,10 @@ class VisitorCountersCard extends StatelessWidget {
     required this.childCount,
     required this.studentCount,
     required this.category,
+    required this.prices,
     required this.onChanged,
+    this.maxTotal = 30,
+    this.onMaxReached,
   });
 
   int get _total => adultCount + childCount + studentCount;
@@ -30,13 +44,13 @@ class VisitorCountersCard extends StatelessWidget {
     return Column(
       children: [
         _row(VisitorKind.adult, 'Adult', 'Ages 12 and over',
-            category.adultPrice, adultCount),
+            prices.adult, adultCount),
         const SizedBox(height: 12),
-        _row(VisitorKind.child, 'Child', 'Under 12', category.childPrice,
+        _row(VisitorKind.child, 'Child', 'Under 12', prices.child,
             childCount),
         const SizedBox(height: 12),
         _row(VisitorKind.student, 'Student', 'With a valid student ID',
-            category.studentPrice, studentCount),
+            prices.student, studentCount),
       ],
     );
   }
@@ -50,7 +64,7 @@ class VisitorCountersCard extends StatelessWidget {
       ) {
     // لازم يفضل زائر واحد على الأقل
     final canMinus = count > 0 && _total > 1;
-    final canPlus = _total < maxTotal;
+    final atMax = _total >= maxTotal;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -127,7 +141,10 @@ class VisitorCountersCard extends StatelessWidget {
           _RoundButton(
             icon: Icons.add,
             filled: true,
-            onTap: canPlus ? () => onChanged(kind, count + 1) : null,
+            onTap: !atMax
+                ? () => onChanged(kind, count + 1)
+                : onMaxReached,
+            dimmed: atMax,
           ),
         ],
       ),
@@ -139,11 +156,13 @@ class _RoundButton extends StatelessWidget {
   final IconData icon;
   final bool filled; // + دهبي ممتلي، - فاضي بإطار
   final VoidCallback? onTap; // null = مقفول
+  final bool dimmed; // شكله باهت (مقفول بصرياً) حتى لو بيعرض رسالة
 
   const _RoundButton({
     required this.icon,
     required this.filled,
     required this.onTap,
+    this.dimmed = false,
   });
 
   @override
@@ -151,7 +170,7 @@ class _RoundButton extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Opacity(
-        opacity: onTap == null ? 0.35 : 1,
+        opacity: (onTap == null || dimmed) ? 0.35 : 1,
         child: Container(
           width: 36,
           height: 36,
