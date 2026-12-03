@@ -14,7 +14,7 @@ class AppTheme {
 
   static final ThemeData darkTheme = ThemeData(
     brightness: Brightness.dark,
-    scaffoldBackgroundColor: AppColors.navy,
+    scaffoldBackgroundColor: AppColors.blackColor,
     colorScheme: ColorScheme.fromSeed(
       seedColor: AppColors.goldColor,
       brightness: Brightness.dark,

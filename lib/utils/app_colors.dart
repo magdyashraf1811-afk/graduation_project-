@@ -32,4 +32,5 @@ class AppColors {
   static const Color goldGlowColor = Color(0x1AE6B84A);
   static const Color fieldBgColor = Color(0xFF171717);
   static const Color cardBgColor = Color(0xFF0D0D0D);
+  static const Color nave2Color = Color(0x96030917);
 }

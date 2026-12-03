@@ -117,7 +117,7 @@ class MyApp extends StatelessWidget {
 
       // Initial Screen
       home: SplashScreen(),
-      initialRoute: AppRoutes.homeRouteScreen,
+      initialRoute: AppRoutes.loginScreen,
 
       // Routes
       routes: {
