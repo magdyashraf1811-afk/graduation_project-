@@ -77,6 +77,10 @@ class AppStyle {
     fontSize: 16,
     fontWeight: FontWeight.bold,
     color: AppColors.blackColor,
+  ); static const TextStyle bold24Black2 = TextStyle(
+    fontSize: 24,
+    fontWeight: FontWeight.bold,
+    color: AppColors.blackColor,
   );
   static const TextStyle bold16White = TextStyle(
     fontSize: 16,

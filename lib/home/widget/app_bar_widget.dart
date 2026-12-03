@@ -1,6 +1,8 @@
+import 'package:athaar_app/providers/app_theme_provider.dart';
 import 'package:athaar_app/utils/app_colors.dart';
 import 'package:athaar_app/utils/app_image.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 class AppBarWidget extends StatelessWidget {
   const AppBarWidget({super.key});
@@ -8,13 +10,14 @@ class AppBarWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     var height = MediaQuery.of(context).size.height;
+    final themeProvider = Provider.of<AppThemeProvider>(context);
 
     return SliverAppBar(
 
       floating: true,
       snap: true,
       pinned: true,
-      backgroundColor: Colors.black,
+      backgroundColor: themeProvider.isDarkMode()?AppColors.navy:AppColors.beigeDesertColor,
       toolbarHeight: 90,
       automaticallyImplyLeading: false,
 
