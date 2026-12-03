@@ -1,3 +1,4 @@
+import 'package:athaar_app/home/auth/forget_password/forget_password.dart';
 import 'package:athaar_app/home/widget/custom_elevated_button.dart';
 import 'package:athaar_app/home/widget/custom_text_form_field.dart';
 import 'package:athaar_app/l10n/app_localizations.dart';
@@ -193,7 +194,12 @@ class _LoginScreenState extends State<LoginScreen> {
                   children: [
                     TextButton(
                       onPressed: () {
-                        // todo: Forgot password
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const ForgotPasswordScreen(),
+                          ),
+                        );
                       },
                       child: Text(
                         AppLocalizations.of(context)!.forget_password,
@@ -202,7 +208,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ],
                 ),
-
                 // Login Button
                 CustomElevatedButton(
                   backgroundColor: AppColors.primaryColor,

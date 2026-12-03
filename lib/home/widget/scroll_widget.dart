@@ -19,11 +19,9 @@ import 'list_view_widget.dart';
 
 class ScrollWidget extends StatefulWidget {
   const ScrollWidget({super.key});
-
   @override
   State<ScrollWidget> createState() => _ScrollWidgetState();
 }
-
 class _ScrollWidgetState extends State<ScrollWidget> {
   late Future<List<MuseumModel>> museumsFuture;
   late Future<List<LandmarkModel>> landmarksFuture;
@@ -72,7 +70,7 @@ class _ScrollWidgetState extends State<ScrollWidget> {
             CustomTextFormField(
               filled: true,
               fillColor: isDark
-                  ? AppColors.darkColor
+                  ? AppColors.nave2Color
                   : AppColors.whiteColor,
               borderSideColor: isDark
                   ? AppColors.goldAccentColor
