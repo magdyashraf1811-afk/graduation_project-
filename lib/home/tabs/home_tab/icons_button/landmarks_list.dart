@@ -3,6 +3,7 @@ import 'package:athaar_app/home/tabs/home_tab/model/landmark_model.dart';
 import 'package:athaar_app/home/tabs/home_tab/model/landmark_service.dart';
 import 'package:athaar_app/utils/app_colors.dart';
 import 'package:athaar_app/utils/app_routes.dart';
+import 'package:athaar_app/utils/app_style.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:animations/animations.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -37,6 +38,8 @@ class _LandmarksListState extends State<LandmarksList> {
 
       appBar: AppBar(
         backgroundColor: Colors.black,
+        title: Text('Landmarks List',style: AppStyle.bold20White,),
+
         leading: IconButton(
           onPressed: () {
             Navigator.pushReplacementNamed(

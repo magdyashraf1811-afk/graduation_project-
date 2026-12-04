@@ -1,4 +1,4 @@
-class ApiConstants {
+  class ApiConstants {
   static const String baseUrl =
       'https://exclaim-majestic-fidgeting.ngrok-free.dev';
 
@@ -15,4 +15,5 @@ class ApiConstants {
 
   static const String content = '/api/content';
   static const String predict = '/api/predict';
+
 }

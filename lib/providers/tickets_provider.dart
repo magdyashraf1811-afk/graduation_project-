@@ -19,4 +19,6 @@ class TicketsProvider extends ChangeNotifier {
     _tickets.add(ticket);
     notifyListeners();
   }
+
+  Future<void> load() async {}
 }
