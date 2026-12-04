@@ -1,5 +1,4 @@
-import 'package:animated_splash_screen/animated_splash_screen.dart';
-import 'package:athaar_app/api/auth_service.dart';
+
 import 'package:athaar_app/home/tabs/home_tab/icons_button/events_list.dart';
 import 'package:athaar_app/home/tabs/home_tab/icons_button/experience_near_you_screen.dart';
 import 'package:athaar_app/home/tabs/tickets_tab/book_your_visit_screen1.dart';
@@ -9,6 +8,8 @@ import 'package:athaar_app/models/scan_apis/artifact_repository.dart';
 import 'package:athaar_app/providers/app_theme_provider.dart';
 import 'package:athaar_app/providers/tickets_provider.dart';
 import 'package:athaar_app/utils/app_colors.dart';
+=======
+
 import 'package:athaar_app/utils/app_routes.dart';
 import 'package:athaar_app/utils/app_theme.dart';
 import 'package:material_ui/material_ui.dart';
@@ -37,6 +38,7 @@ Future<void> main() async {
   // نحمّل التذاكر المحفوظة في الموبايل قبل ما التطبيق يفتح
   await TicketsProvider.instance.load();
 
+=======
   runApp(
     MultiProvider(
       providers: [

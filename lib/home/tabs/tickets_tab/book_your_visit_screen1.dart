@@ -4,6 +4,8 @@ import 'package:athaar_app/api/api_format.dart';
 import 'package:athaar_app/api/bookings_service.dart';
 import 'package:athaar_app/providers/tickets_provider.dart';
 import 'book_your_visit_screen2.dart';
+import 'contact_details_screen.dart';
+import 'models/booking_draft.dart';
 import 'models/museum_option.dart';
 import 'models/nationality_option.dart';
 import 'models/ticket_category.dart';
@@ -20,6 +22,7 @@ import 'widgets/booking/visit_dropdown_field.dart';
 import 'widgets/booking/visit_time_selector.dart';
 import 'widgets/booking/visitor_counters_card.dart';
 import 'widgets/important_info_dialog.dart';
+import 'widgets/max_tickets_dialog.dart';
 
 class BookYourVisitScreen1 extends StatefulWidget {
   /// true لما الشاشة تتفتح من تفاصيل المتحف (محتاجة زرار رجوع)
@@ -49,9 +52,17 @@ class _BookYourVisitScreen1State extends State<BookYourVisitScreen1> {
   NationalityOption? _nationality; // جنسية الزائر من القايمة
   TourLanguageOption? _selectedLanguage;
 
-  bool _booking = false; // عشان نمنع الدوس مرتين
+  /// أقصى عدد زوار في الحجز الواحد (المجموع): الروبوت 10، الباقي 30
+  static const int _robotMaxTotal = 10;
+  static const int _defaultMaxTotal = 30;
+
+  int get _maxTotal =>
+      _selectedType == TicketType.robot ? _robotMaxTotal : _defaultMaxTotal;
 
   int get _totalVisitors => _adults + _children + _students;
+  /// أسعار النوع (عادية/روبوت/Self-guided) × الفئة المختارة
+  TicketPrices get _prices => _category.pricesFor(_selectedType);
+
   bool get _isEgyptian => _category == TicketCategory.egyptian;
 
   /// اللغة مطلوبة للروبوت والـ Self-guided بس (العادية مش محتاجاها)
@@ -177,8 +188,9 @@ class _BookYourVisitScreen1State extends State<BookYourVisitScreen1> {
     setState(() => _step = 2);
   }
 
-  /// Continue: الروبوت بيتحجز من السيرفر، والباقي محلي لسه
-  Future<void> _bookTicket() async {
+  /// Continue: نتأكد من البيانات وبعدين نفتح خطوات الـ checkout
+  /// (بيانات التواصل ← كود التحقق ← الدفع ← تأكيد الحجز)
+  Future<void> _startCheckout() async {
     if (_selectedMuseum == null) {
       _showMessage('Please choose a museum');
       return;
@@ -191,12 +203,52 @@ class _BookYourVisitScreen1State extends State<BookYourVisitScreen1> {
       _showMessage('Please choose a tour language');
       return;
     }
-    if (_booking) return;
 
-    TicketModel ticket;
+    if (_totalVisitors > _maxTotal) {
+      await MaxTicketsDialog.show(context, max: _maxTotal);
+      return;
+    }
 
+    final draft = BookingDraft(
+      ticketTypeLabel: switch (_selectedType) {
+        TicketType.regular => 'Museum Ticket',
+        TicketType.robot => 'Robot Tour',
+        _ => 'Self-Guided Tour',
+      },
+      museumName: _selectedMuseum!.name,
+      dateLabel: VisitDateField.format(_selectedDate!),
+      timeLabel: _selectedTime,
+      languageLabel: _needsLanguage ? _selectedLanguage!.label : null,
+      adults: _adults,
+      children: _children,
+      students: _students,
+      category: _category,
+      prices: _prices,
+      nationality: _isEgyptian ? 'Egypt (مصر)' : _nationality?.name,
+    );
+
+    final ticket = await Navigator.push<TicketModel>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ContactDetailsScreen(
+          draft: draft,
+          onConfirmBooking: _createTicket,
+        ),
+      ),
+    );
+
+    // رجع من غير تذكرة = اليوزر رجع بدري، نفضل في الخطوة 2
+    if (ticket == null || !mounted) return;
+
+    TicketsProvider.instance.addTicket(ticket);
+    _resetForm(); // الحجز الجديد يبدأ من الصفر
+    _openTicketScreen(ticket);
+  }
+
+  /// بتتنفّذ لما اليوزر يدوس Confirm Booking: الروبوت بيتحجز من السيرفر،
+  /// والباقي محلي لسه. لو فشل بترمي ApiException والشاشة بتعرض الرسالة.
+  Future<TicketModel> _createTicket(BookingDraft draft) async {
     if (_selectedType == TicketType.robot) {
-      setState(() => _booking = true);
       try {
         final qr = await BookingsService.createBooking(
           museumId: _selectedMuseum!.id,
@@ -207,31 +259,15 @@ class _BookYourVisitScreen1State extends State<BookYourVisitScreen1> {
           isStudent: _students > 0,
           tourLanguage: _selectedLanguage!.apiValue,
         );
-        ticket = _buildTicket(bookingRef: qr); // الـ QR من السيرفر
-      } on SlotFullException catch (e) {
-        _showMessage(e.message);
-        await _refreshSlots(); // نقفل الوقت اللي اتملى
-        if (mounted) setState(() => _booking = false);
-        return;
-      } on ApiException catch (e) {
-        _showMessage(e.message);
-        if (mounted) setState(() => _booking = false);
-        return;
-      } catch (e) {
-        debugPrint('ERROR: $e');
-        _showMessage('Could not reach the server');
-        if (mounted) setState(() => _booking = false);
-        return;
+        return _buildTicket(bookingRef: qr); // الـ QR من السيرفر
+      } on SlotFullException {
+        // الوقت اتملى: نحدّث الأوقات ونرجّع للخطوة 1 عشان تختاري وقت تاني
+        await _refreshSlots();
+        if (mounted) setState(() => _step = 1);
+        rethrow;
       }
-      if (!mounted) return;
-      setState(() => _booking = false);
-    } else {
-      ticket = _buildTicket();
     }
-
-    TicketsProvider.instance.addTicket(ticket);
-    _resetForm(); // الحجز الجديد يبدأ من الصفر
-    _openTicketScreen(ticket);
+    return _buildTicket();
   }
 
   /// بتفضّي كل اختيارات الحجز وترجّع الشاشة للخطوة 1
@@ -331,8 +367,7 @@ class _BookYourVisitScreen1State extends State<BookYourVisitScreen1> {
                 else
                   StepActionButton(
                     label: 'Continue',
-                    onPressed: _bookTicket,
-                    loading: _booking,
+                    onPressed: _startCheckout,
                   ),
               ],
             ),
@@ -371,7 +406,23 @@ class _BookYourVisitScreen1State extends State<BookYourVisitScreen1> {
         TicketTypeSelector(
           selected: _selectedType,
           onChanged: (type) {
-            setState(() => _selectedType = type);
+            setState(() {
+              _selectedType = type;
+              // لو المجموع أكبر من الحد الجديد (مثلاً الروبوت 10) نقلّله
+              var extra = _totalVisitors - _maxTotal;
+              for (final k in [VisitorKind.student, VisitorKind.child]) {
+                if (extra <= 0) break;
+                final cur = k == VisitorKind.student ? _students : _children;
+                final cut = extra < cur ? extra : cur;
+                if (k == VisitorKind.student) {
+                  _students -= cut;
+                } else {
+                  _children -= cut;
+                }
+                extra -= cut;
+              }
+              if (extra > 0) _adults -= extra;
+            });
             _refreshSlots();
           },
         ),
@@ -469,7 +520,12 @@ class _BookYourVisitScreen1State extends State<BookYourVisitScreen1> {
           childCount: _children,
           studentCount: _students,
           category: _category,
+          prices: _prices,
           onChanged: _onCounterChanged,
+          maxTotal: _maxTotal,
+          // الرسالة بتظهر لما العدد يوصل الحد (10 روبوت / 30 الباقي)
+          onMaxReached: () =>
+              MaxTicketsDialog.show(context, max: _maxTotal),
         ),
         // الجنسية بتظهر بس مع Other Nationality و Expatriate
         if (!_isEgyptian) ...[
