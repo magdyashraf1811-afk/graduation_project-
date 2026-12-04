@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:athaar_app/home/tabs/horus_tab/artifact_chat_screen.dart';
 import 'package:athaar_app/models/scan_apis/api_service.dart';
 import 'package:athaar_app/models/scan_apis/prediction_model.dart';
 import 'package:camera/camera.dart';
@@ -7,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+
 enum ScanMode {
   camera,
   qr,
@@ -152,7 +154,7 @@ class _ScanArtifactScreenState extends State<ScanArtifactScreen> {
       if (!mounted) return;
 
       if (prediction.recognized) {
-        _showPredictionResult(prediction);
+        await _showPredictionResult(imagePath, prediction);
       } else {
         _showMessage('Artifact was not recognized.');
       }
@@ -177,20 +179,22 @@ class _ScanArtifactScreenState extends State<ScanArtifactScreen> {
     }
   }
 
-  void _showPredictionResult(PredictionModel prediction) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) {
-        return _PredictionResultSheet(
+  Future<void> _showPredictionResult(
+      String imagePath,
+      PredictionModel prediction,
+      ) async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ArtifactChatScreen(
+          imagePath: imagePath,
           prediction: prediction,
           audioPlayer: _audioPlayer,
-        );
-      },
-    ).whenComplete(() {
-      _audioPlayer.stop();
-    });
+        ),
+      ),
+    );
+
+    await _audioPlayer.stop();
   }
 
   Future<void> _toggleQrMode() async {
@@ -731,323 +735,6 @@ class _ControlButton extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-class _PredictionResultSheet extends StatefulWidget {
-  final PredictionModel prediction;
-  final AudioPlayer audioPlayer;
-
-  const _PredictionResultSheet({
-    required this.prediction,
-    required this.audioPlayer,
-  });
-
-  @override
-  State<_PredictionResultSheet> createState() =>
-      _PredictionResultSheetState();
-}
-class _PredictionResultSheetState extends State<_PredictionResultSheet> {
-  static const Color gold = Color(0xFFD4AF37);
-
-  bool _isAudioLoading = false;
-
-  Future<void> _toggleAudio() async {
-    final player = widget.audioPlayer;
-    final audioUrl = widget.prediction.audioUrl;
-
-    if (audioUrl.isEmpty) {
-      _showMessage('Audio guide is not available.');
-      return;
-    }
-
-    try {
-      if (player.playing) {
-        await player.pause();
-        return;
-      }
-
-      setState(() {
-        _isAudioLoading = true;
-      });
-
-      if (player.processingState == ProcessingState.idle) {
-        await player.setUrl(audioUrl);
-      }
-
-      unawaited(player.play());
-    } catch (e) {
-      _showMessage('Could not play audio guide.');
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isAudioLoading = false;
-        });
-      }
-    }
-  }
-
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
-  }
-
-  String _formatDuration(Duration duration) {
-    final minutes = duration.inMinutes
-        .remainder(60)
-        .toString()
-        .padLeft(2, '0');
-
-    final seconds = duration.inSeconds
-        .remainder(60)
-        .toString()
-        .padLeft(2, '0');
-
-    return '$minutes:$seconds';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final prediction = widget.prediction;
-    final player = widget.audioPlayer;
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(22, 12, 22, 30),
-      decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor,
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(28),
-        ),
-      ),
-      child: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Center(
-                child: Container(
-                  width: 42,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 24),
-
-              const Row(
-                children: [
-                  Icon(
-                    Icons.auto_awesome,
-                    color: gold,
-                    size: 25,
-                  ),
-                  SizedBox(width: 10),
-                  Text(
-                    'Artifact Recognized',
-                    style: TextStyle(
-                      fontSize: 19,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 20),
-
-              Text(
-                prediction.name,
-                style: const TextStyle(
-                  fontSize: 23,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-
-              const SizedBox(height: 12),
-
-              Text(
-                prediction.description.isEmpty
-                    ? 'No description available.'
-                    : prediction.description,
-                style: TextStyle(
-                  fontSize: 14,
-                  height: 1.7,
-                  color: Theme.of(context)
-                      .textTheme
-                      .bodyMedium
-                      ?.color
-                      ?.withValues(alpha: 0.8),
-                ),
-              ),
-
-              const SizedBox(height: 20),
-
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: gold.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.verified_rounded,
-                      color: gold,
-                    ),
-                    const SizedBox(width: 10),
-                    const Expanded(
-                      child: Text('Recognition Confidence'),
-                    ),
-                    Text(
-                      '${(prediction.confidence * 100).toStringAsFixed(2)}%',
-                      style: const TextStyle(
-                        color: gold,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 22),
-
-              const Text(
-                'Audio Guide',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-
-              const SizedBox(height: 12),
-
-              Row(
-                children: [
-                  StreamBuilder<bool>(
-                    stream: player.playingStream,
-                    initialData: player.playing,
-                    builder: (context, snapshot) {
-                      final isPlaying =
-                          snapshot.data ?? false;
-
-                      return IconButton(
-                        onPressed: _isAudioLoading
-                            ? null
-                            : _toggleAudio,
-                        icon: _isAudioLoading
-                            ? const SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: gold,
-                          ),
-                        )
-                            : Icon(
-                          isPlaying
-                              ? Icons.pause_circle_filled
-                              : Icons.play_circle_fill,
-                          color: gold,
-                          size: 42,
-                        ),
-                      );
-                    },
-                  ),
-
-                  const SizedBox(width: 8),
-
-                  Expanded(
-                    child: StreamBuilder<Duration>(
-                      stream: player.positionStream,
-                      builder: (context, snapshot) {
-                        final position =
-                            snapshot.data ?? Duration.zero;
-
-                        final duration =
-                            player.duration ?? Duration.zero;
-
-                        final double maxValue =
-                        duration.inMilliseconds > 0
-                            ? duration.inMilliseconds.toDouble()
-                            : 1.0;
-
-                        final double currentValue = position
-                            .inMilliseconds
-                            .toDouble()
-                            .clamp(0.0, maxValue)
-                            .toDouble();
-
-                        return Column(
-                          children: [
-                            Slider(
-                              value: currentValue,
-                              min: 0.0,
-                              max: maxValue,
-                              activeColor: gold,
-                              onChanged:
-                              duration.inMilliseconds == 0
-                                  ? null
-                                  : (value) {
-                                player.seek(
-                                  Duration(
-                                    milliseconds:
-                                    value.toInt(),
-                                  ),
-                                );
-                              },
-                            ),
-
-                            Row(
-                              mainAxisAlignment:
-                              MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  _formatDuration(position),
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                  ),
-                                ),
-                                Text(
-                                  _formatDuration(duration),
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 12),
-
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton(
-                  onPressed: () => Navigator.pop(context),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: gold,
-                    side: const BorderSide(color: gold),
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 14,
-                    ),
-                  ),
-                  child: const Text('Close'),
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

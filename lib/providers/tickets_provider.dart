@@ -70,4 +70,6 @@ class TicketsProvider extends ChangeNotifier {
       debugPrint('Could not save tickets: $e');
     }
   }
+
+  Future<void> load() async {}
 }

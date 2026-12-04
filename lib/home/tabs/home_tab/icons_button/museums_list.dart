@@ -4,6 +4,7 @@ import 'package:athaar_app/home/tabs/home_tab/model/museum_model.dart';
 import 'package:athaar_app/home/tabs/home_tab/model/museum_service.dart';
 import 'package:athaar_app/utils/app_colors.dart';
 import 'package:athaar_app/utils/app_routes.dart';
+import 'package:athaar_app/utils/app_style.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:animations/animations.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -49,6 +50,7 @@ class _MuseumsListState extends State<MuseumsList> {
             color: AppColors.goldAccentColor,
           ),
         ),
+        title: Text('Museums List',style: AppStyle.bold20White,),
       ),
 
       body: FutureBuilder<List<MuseumModel>>(

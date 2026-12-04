@@ -132,5 +132,7 @@ class AuthService {
     }
     return _token!;
   }
+
+  Future<void> loadSavedToken() async {}
 }
 

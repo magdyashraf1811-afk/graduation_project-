@@ -1,7 +1,6 @@
 
 import 'package:athaar_app/home/tabs/home_tab/model/landmark_model.dart';
 import 'package:athaar_app/home/tabs/home_tab/model/landmark_service.dart';
-import 'package:athaar_app/home/tabs/tickets_tab/book_your_visit_screen1.dart';
 import 'package:athaar_app/utils/app_colors.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -316,52 +315,6 @@ class _LandmarkDetailsScreenState
       ),
 
       // Fixed Book Now Button - Same as Museums
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(
-            16,
-            10,
-            16,
-            18,
-          ),
-          color: Colors.black,
-          child: SizedBox(
-            height: 52,
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) =>
-                    const BookYourVisitScreen1(
-                      showBackButton: true,
-                    ),
-                  ),
-                );
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor:
-                AppColors.goldAccentColor,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-              child: const Text(
-                'Book Now',
-                style: TextStyle(
-                  color: Colors.black,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 

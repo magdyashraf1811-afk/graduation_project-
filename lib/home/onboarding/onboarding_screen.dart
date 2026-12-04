@@ -33,7 +33,7 @@ class _OnBoardingScreenState extends State<OnBoardingScreen> {
     ),
     OnBoardingModel(
       lightImagePath: AppImage.onBoarding2,
-      darkImagePath: AppImage.onBoardingDark2,
+      darkImagePath: AppImage.onBoardingDark3,
       title: AppLocalizations.of(context)!.title2,
       subTitle: AppLocalizations.of(context)!.subtitle2,
       decription:
