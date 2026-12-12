@@ -2,7 +2,7 @@ import 'package:athaar_app/api/api_exception.dart';
 import 'package:flutter/material.dart';
 
 import 'models/booking_draft.dart';
-import 'models/payment_method.dart';
+import 'models/availability_info.dart';
 import 'models/ticket_model1.dart';
 import 'widgets/booking/step_action_button.dart';
 import 'widgets/checkout/booking_summary_card.dart';
@@ -47,11 +47,11 @@ class _PaymentPreferenceScreenState extends State<PaymentPreferenceScreen> {
       final ticket = await widget.onConfirmBooking(widget.draft);
       if (!mounted) return;
       Navigator.pop(context, ticket); // الحجز تم
-    } on SlotFullException catch (e) {
-      _message('${e.message} — please go back and choose another time.');
-      if (mounted) setState(() => _submitting = false);
     } on ApiException catch (e) {
-      _message(e.message);
+      // 409 = الموعد اتملى: شاشة الحجز بترجّع لاختيار الوقت
+      _message(e.statusCode == 409
+          ? '${e.message} — please go back and choose another time.'
+          : e.message);
       if (mounted) setState(() => _submitting = false);
     } catch (e) {
       debugPrint('BOOKING ERROR: $e');
@@ -236,20 +236,53 @@ class _PaymentPreferenceScreenState extends State<PaymentPreferenceScreen> {
           item('Full Name', d.fullName),
           item('Email', d.email),
           item('Mobile', d.phone),
-          item('Nationality', d.nationalityName),
+          item('Nationality', d.nationalityLabel),
         ],
       ),
     );
   }
 
-  // ---- اختيارات الدفع (2 × 2) ----
+  // ---- اختيارات الدفع (من الـ API، صفين في الصف) ----
+  static const _ui = <String, (String, String, IconData)>{
+    'card': (
+    'Visa / Card',
+    'Pay via POS terminal at the museum (Visa, Mastercard, Meeza).',
+    Icons.credit_card,
+    ),
+    'cash': (
+    'Cash',
+    'Pay in cash directly at the museum entrance desk.',
+    Icons.payments_outlined,
+    ),
+    'apple_pay': (
+    'Apple Pay',
+    'Tap to pay with Apple Pay at the museum POS counter.',
+    Icons.phone_iphone,
+    ),
+    'wallet': (
+    'Mobile Wallet',
+    'Pay using your e-wallet on arrival at the museum.',
+    Icons.account_balance_wallet_outlined,
+    ),
+    'instapay': (
+    'InstaPay',
+    'Pay instantly with InstaPay at the museum counter.',
+    Icons.bolt,
+    ),
+  };
+
   Widget _paymentGrid(BookingDraft d) {
-    const methods = PaymentMethod.values;
-    Widget option(PaymentMethod m) {
-      final selected = d.payment == m;
+    final methods = d.info.paymentMethods;
+
+    Widget option(ApiPaymentMethod m) {
+      final ui = _ui[m.code];
+      final title = ui?.$1 ?? m.name;
+      final description = ui?.$2 ?? '';
+      final icon = ui?.$3 ?? Icons.payment;
+      final selected = d.paymentCode == m.code;
       return Expanded(
         child: GestureDetector(
-          onTap: () => setState(() => d.payment = m),
+          onTap: () => setState(() => d.paymentCode = m.code),
           child: Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
@@ -291,7 +324,7 @@ class _PaymentPreferenceScreenState extends State<PaymentPreferenceScreen> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        m.label,
+                        title,
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 13,
@@ -299,18 +332,20 @@ class _PaymentPreferenceScreenState extends State<PaymentPreferenceScreen> {
                         ),
                       ),
                     ),
-                    Icon(m.icon, size: 18, color: _gold),
+                    Icon(icon, size: 18, color: _gold),
                   ],
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  m.description,
-                  style: const TextStyle(
-                    color: Color(0xFFB0B0B0),
-                    fontSize: 11,
-                    height: 1.35,
+                if (description.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    description,
+                    style: const TextStyle(
+                      color: Color(0xFFB0B0B0),
+                      fontSize: 11,
+                      height: 1.35,
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
@@ -318,31 +353,24 @@ class _PaymentPreferenceScreenState extends State<PaymentPreferenceScreen> {
       );
     }
 
-    return Column(
-      children: [
+    final rows = <Widget>[];
+    for (var i = 0; i < methods.length; i += 2) {
+      final second = i + 1 < methods.length ? methods[i + 1] : null;
+      rows.add(
         IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              option(methods[0]),
+              option(methods[i]),
               const SizedBox(width: 10),
-              option(methods[1]),
+              second != null ? option(second) : const Expanded(child: SizedBox()),
             ],
           ),
         ),
-        const SizedBox(height: 10),
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              option(methods[2]),
-              const SizedBox(width: 10),
-              option(methods[3]),
-            ],
-          ),
-        ),
-      ],
-    );
+      );
+      if (i + 2 < methods.length) rows.add(const SizedBox(height: 10));
+    }
+    return Column(children: rows);
   }
 
   Widget _noticeBox() {

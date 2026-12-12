@@ -1,33 +1,49 @@
-import 'payment_method.dart';
+import 'availability_info.dart';
 import 'ticket_category.dart';
 
 /// كل بيانات الحجز اللي بتتجمع قبل التأكيد (التذاكر + التواصل + الدفع)
 class BookingDraft {
-  // ---- من شاشتين الحجز ----
+  /// رد الـ availability (فيه الدول وطرق الدفع واللغات)
+  final AvailabilityInfo info;
+
+  // ---- اللي هيتبعت للسيرفر ----
+  final int museumId;
+  final String visitDate; // 2026-12-15
+  final String timeCode; // 09:00
+  final String tourType; // regular / robot / self_guided
+  final String? languageCode; // en, ar... (null للتذكرة العادية)
+
+  // ---- للعرض ----
   final String ticketTypeLabel; // Museum Ticket / Self-Guided Tour / Robot Tour
   final String museumName;
   final String dateLabel;
   final String timeLabel;
-  final String? languageLabel; // null للتذكرة العادية
+  final String? languageLabel;
+
   final int adults;
   final int children;
   final int students;
   final TicketCategory category;
-  final TicketPrices prices; // الأسعار حسب نوع التذكرة
+  final TicketPrices prices;
 
-  /// الجنسية المختارة في الحجز (ممكن تتغير في شاشة التواصل)
-  final String? nationality;
+  /// كود الدولة المختارة في الحجز (EG أو غيرها) عشان نجهّز بيها شاشة التواصل
+  final String? nationalityCode;
 
   // ---- من شاشة التواصل ----
   String fullName = '';
   String email = '';
-  String phone = ''; // كامل بكود الدولة
-  String nationalityName = '';
+  String phone = ''; // كامل بكود الدولة: +201001234567
+  String nationalityLabel = ''; // Egypt (مصر)
 
   // ---- من شاشة الدفع ----
-  PaymentMethod payment = PaymentMethod.card;
+  late String paymentCode;
 
   BookingDraft({
+    required this.info,
+    required this.museumId,
+    required this.visitDate,
+    required this.timeCode,
+    required this.tourType,
     required this.ticketTypeLabel,
     required this.museumName,
     required this.dateLabel,
@@ -37,9 +53,15 @@ class BookingDraft {
     required this.students,
     required this.category,
     required this.prices,
+    this.languageCode,
     this.languageLabel,
-    this.nationality,
-  });
+    this.nationalityCode,
+  }) {
+    final methods = info.paymentMethods;
+    paymentCode = methods.any((m) => m.code == 'card')
+        ? 'card'
+        : (methods.isNotEmpty ? methods.first.code : 'cash');
+  }
 
   int get totalVisitors => adults + children + students;
 
@@ -62,5 +84,5 @@ class BookingDraft {
           students * prices.student;
 
   /// "EGP 550.00"
-  String get totalLabel => '${category.currency} ${total.toStringAsFixed(2)}';
+  String get totalLabel => '${prices.currency} ${total.toStringAsFixed(2)}';
 }

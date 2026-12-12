@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:athaar_app/api/api_exception.dart';
+import 'package:athaar_app/api/availability_service.dart';
+import 'package:athaar_app/api/booking_api.dart';
 import 'package:athaar_app/api/api_format.dart';
-import 'package:athaar_app/api/bookings_service.dart';
 import 'package:athaar_app/providers/tickets_provider.dart';
 import 'book_your_visit_screen2.dart';
 import 'contact_details_screen.dart';
+import 'models/availability_info.dart';
 import 'models/booking_draft.dart';
 import 'models/museum_option.dart';
-import 'models/nationality_option.dart';
 import 'models/ticket_category.dart';
 import 'models/ticket_model1.dart';
 import 'models/ticket_type.dart';
@@ -19,7 +20,7 @@ import 'widgets/booking/ticket_type_selector.dart';
 import 'widgets/booking/view_tickets_button.dart';
 import 'widgets/booking/visit_date_field.dart';
 import 'widgets/booking/visit_dropdown_field.dart';
-import 'widgets/booking/visit_time_selector.dart';
+import 'widgets/booking/time_slot_selector.dart';
 import 'widgets/booking/visitor_counters_card.dart';
 import 'widgets/important_info_dialog.dart';
 import 'widgets/max_tickets_dialog.dart';
@@ -41,32 +42,37 @@ class _BookYourVisitScreen1State extends State<BookYourVisitScreen1> {
   TicketType _selectedType = TicketType.regular;
   MuseumOption? _selectedMuseum;
   DateTime? _selectedDate;
-  String _selectedTime = VisitTimeSelector.times.first;
-  Set<String> _fullTimes = {}; // الأوقات المقفولة (من الـ API)
+
+  /// رد الـ API (المواعيد والأسعار واللغات والدول وطرق الدفع)
+  AvailabilityInfo? _info;
+  bool _loadingInfo = false;
+  String? _infoError;
+  int _requestId = 0; // عشان نتجاهل الردود القديمة لو اليوزر غيّر اختياره بسرعة
+  TimeSlot? _selectedSlot;
 
   // ---- الخطوة 2 ----
   int _adults = 1;
   int _children = 0;
   int _students = 0;
   TicketCategory _category = TicketCategory.egyptian; // بتحدد الأسعار
-  NationalityOption? _nationality; // جنسية الزائر من القايمة
-  TourLanguageOption? _selectedLanguage;
+  ApiCountry? _nationality; // جنسية الزائر من القايمة (من الـ API)
+  ApiLanguage? _selectedLanguage;
 
-  /// أقصى عدد زوار في الحجز الواحد (المجموع): الروبوت 10، الباقي 30
-  static const int _robotMaxTotal = 10;
-  static const int _defaultMaxTotal = 30;
-
+  /// أقصى عدد زوار في الحجز الواحد: من السيرفر (maxPeople)
+  /// ولو لسه ماجاش: الروبوت 10 والباقي 30.
   int get _maxTotal =>
-      _selectedType == TicketType.robot ? _robotMaxTotal : _defaultMaxTotal;
+      _info?.maxPeople ?? (_selectedType == TicketType.robot ? 10 : 30);
 
   int get _totalVisitors => _adults + _children + _students;
-  /// أسعار النوع (عادية/روبوت/Self-guided) × الفئة المختارة
-  TicketPrices get _prices => _category.pricesFor(_selectedType);
+
+  /// أسعار الفئة المختارة (من الـ API)
+  TicketPrices get _prices => _info!.priceFor(_category);
 
   bool get _isEgyptian => _category == TicketCategory.egyptian;
 
-  /// اللغة مطلوبة للروبوت والـ Self-guided بس (العادية مش محتاجاها)
-  bool get _needsLanguage => _selectedType != TicketType.regular;
+  /// اللغة مطلوبة لو السيرفر قال كده (الروبوت والـ Self-guided)
+  bool get _needsLanguage =>
+      _info?.languageRequired ?? (_selectedType != TicketType.regular);
 
   /// الوصف اللي بيظهر في التذكرة
   String get _visitorType {
@@ -95,73 +101,98 @@ class _BookYourVisitScreen1State extends State<BookYourVisitScreen1> {
     );
   }
 
-  // ======================= الأوقات المقفولة =======================
+  // ======================= المواعيد والأسعار من الـ API =======================
 
-  /// بتحدّث الأوقات المقفولة، ولو الوقت المختار اتقفل بتنقل لأول وقت متاح
-  void _setFullTimes(Set<String> fullTimes) {
-    setState(() {
-      _fullTimes = fullTimes;
-      if (_fullTimes.contains(_selectedTime)) {
-        _selectedTime = VisitTimeSelector.times.firstWhere(
-              (t) => !_fullTimes.contains(t),
-          orElse: () => _selectedTime,
-        );
-      }
-    });
-  }
-
-  /// بتجيب الأوقات المقفولة من السيرفر (للروبوت بس، ولمتحف محدد)
-  Future<void> _refreshSlots() async {
-    if (_selectedType != TicketType.robot ||
-        _selectedDate == null ||
-        _selectedMuseum == null) {
-      _setFullTimes({});
+  /// بتجيب المواعيد والأسعار واللغات... للمتحف والتاريخ ونوع التذكرة المختارين
+  Future<void> _loadInfo() async {
+    final museum = _selectedMuseum;
+    final date = _selectedDate;
+    if (museum == null || date == null) {
+      setState(() {
+        _info = null;
+        _selectedSlot = null;
+        _infoError = null;
+      });
       return;
     }
+
+    final id = ++_requestId;
+    setState(() {
+      _loadingInfo = true;
+      _infoError = null;
+    });
     try {
-      final closed = await BookingsService.getUnavailableTimes(
-        museumId: _selectedMuseum!.id,
-        date: _selectedDate!,
-        tourType: 'robot',
+      final info = await AvailabilityService.fetch(
+        museumId: museum.id,
+        date: date,
+        tourType: tourTypeToApi(_selectedType),
       );
-      if (!mounted) return;
-      _setFullTimes(
-        VisitTimeSelector.times
-            .where((t) => closed.contains(toApiTime(t)))
-            .toSet(),
-      );
+      if (!mounted || id != _requestId) return;
+      setState(() {
+        _info = info;
+        _loadingInfo = false;
+        // نحافظ على الموعد المختار لو لسه متاح، وإلا نشيله
+        final keep = info.times.where(
+              (t) => t.time == _selectedSlot?.time && t.available,
+        );
+        _selectedSlot = keep.isNotEmpty ? keep.first : null;
+        // اللغة المختارة لسه موجودة؟
+        if (_selectedLanguage != null &&
+            !info.languages.any((l) => l.code == _selectedLanguage!.code)) {
+          _selectedLanguage = null;
+        }
+        // لو الحد الأقصى اتغير نقلّل الأعداد
+        _clampVisitors();
+      });
     } on ApiException catch (e) {
-      _showMessage(e.message);
-    } catch (e, st) {
-      debugPrint('REAL ERROR: $e');
-      debugPrint('$st');
-      _showMessage('Could not reach the server');
+      if (!mounted || id != _requestId) return;
+      setState(() {
+        _info = null;
+        _loadingInfo = false;
+        _infoError = e.message;
+      });
+    } catch (e) {
+      debugPrint('AVAILABILITY ERROR: $e');
+      if (!mounted || id != _requestId) return;
+      setState(() {
+        _info = null;
+        _loadingInfo = false;
+        _infoError = 'Could not reach the server';
+      });
     }
+  }
+
+  /// لو المجموع أكبر من الحد نقلّل (طالب ثم طفل ثم بالغ) وفاضل زائر على الأقل
+  void _clampVisitors() {
+    var extra = _totalVisitors - _maxTotal;
+    if (extra <= 0) return;
+    final cutStudents = extra < _students ? extra : _students;
+    _students -= cutStudents;
+    extra -= cutStudents;
+    final cutChildren = extra < _children ? extra : _children;
+    _children -= cutChildren;
+    extra -= cutChildren;
+    if (extra > 0) _adults = (_adults - extra).clamp(1, _maxTotal);
   }
 
   // ======================= التذكرة والحجز =======================
 
   TicketModel _buildTicket({String? bookingRef}) {
     final museum = _selectedMuseum ?? MuseumOption.all.first;
-    final language = _selectedLanguage ?? TourLanguageOption.all.first;
     return TicketModel(
       museumName: museum.name,
       date: _selectedDate != null
           ? VisitDateField.format(_selectedDate!)
           : 'Nov 15,2026',
-      time: _selectedTime,
+      time: _selectedSlot?.rangeLabel ?? '',
       // التذكرة العادية من غير لغة جولة
-      language: _needsLanguage ? language.label : 'Self-paced',
+      language: _needsLanguage ? (_selectedLanguage?.name ?? '') : 'Self-paced',
       visitorType: _visitorType,
       imageAsset: museum.imageAsset,
-      bookingRef: bookingRef ?? _localBookingRef(museum),
+      bookingRef: bookingRef ?? '${museum.refPrefix}-${DateTime.now().millisecondsSinceEpoch}',
       type: _selectedType,
     );
   }
-
-  /// كود محلي مؤقت للتذاكر اللي لسه مش مربوطة بالـ API
-  String _localBookingRef(MuseumOption museum) =>
-      '${museum.refPrefix}-${DateTime.now().millisecondsSinceEpoch}';
 
   /// بتفتح شاشة التذاكر. بنرجّع الشاشة للخطوة 1 قبل ما نفتح، عشان لما ندوس
   /// Book a New Ticket ونرجع، نلاقي الخطوة الأولى مش التانية.
@@ -176,13 +207,24 @@ class _BookYourVisitScreen1State extends State<BookYourVisitScreen1> {
   }
 
   /// Next: نتأكد من بيانات الخطوة 1 وبعدين نروح للخطوة 2
-  void _goNext() {
+  Future<void> _goNext() async {
     if (_selectedMuseum == null) {
       _showMessage('Please choose a museum');
       return;
     }
     if (_selectedDate == null) {
       _showMessage('Please choose a visit date');
+      return;
+    }
+    // لو الداتا لسه ماجتش (أو فشلت) نحاول تاني قبل ما نكمل
+    if (_info == null && !_loadingInfo) await _loadInfo();
+    if (_loadingInfo) return; // لسه بيحمّل
+    if (_info == null) {
+      _showMessage(_infoError ?? 'Could not load available times');
+      return;
+    }
+    if (_selectedSlot == null) {
+      _showMessage('Please choose a time');
       return;
     }
     setState(() => _step = 2);
@@ -191,12 +233,14 @@ class _BookYourVisitScreen1State extends State<BookYourVisitScreen1> {
   /// Continue: نتأكد من البيانات وبعدين نفتح خطوات الـ checkout
   /// (بيانات التواصل ← كود التحقق ← الدفع ← تأكيد الحجز)
   Future<void> _startCheckout() async {
-    if (_selectedMuseum == null) {
-      _showMessage('Please choose a museum');
+    final info = _info;
+    final slot = _selectedSlot;
+    if (_selectedMuseum == null || _selectedDate == null || info == null) {
+      _showMessage('Please choose a museum and date');
       return;
     }
-    if (_selectedDate == null) {
-      _showMessage('Please choose a visit date');
+    if (slot == null) {
+      _showMessage('Please choose a time');
       return;
     }
     if (_needsLanguage && _selectedLanguage == null) {
@@ -208,8 +252,26 @@ class _BookYourVisitScreen1State extends State<BookYourVisitScreen1> {
       await MaxTicketsDialog.show(context, max: _maxTotal);
       return;
     }
+    // الأماكن المتبقية في الموعد (الروبوت)
+    if (slot.remaining != null && _totalVisitors > slot.remaining!) {
+      _showMessage('Only ${slot.remaining} places left for this time');
+      return;
+    }
+    // حجز شخص واحد في الروبوت بيتقبل بس لو الرحلة فيها مكان فردي
+    if (_totalVisitors == 1 &&
+        slot.remainingSingle != null &&
+        slot.remainingSingle! <= 0) {
+      _showMessage('Single bookings are full for this time. Add another visitor or choose another time.');
+      return;
+    }
 
     final draft = BookingDraft(
+      info: info,
+      museumId: _selectedMuseum!.id,
+      visitDate: toApiDate(_selectedDate!),
+      timeCode: slot.time,
+      tourType: tourTypeToApi(_selectedType),
+      languageCode: _needsLanguage ? _selectedLanguage!.code : null,
       ticketTypeLabel: switch (_selectedType) {
         TicketType.regular => 'Museum Ticket',
         TicketType.robot => 'Robot Tour',
@@ -217,14 +279,14 @@ class _BookYourVisitScreen1State extends State<BookYourVisitScreen1> {
       },
       museumName: _selectedMuseum!.name,
       dateLabel: VisitDateField.format(_selectedDate!),
-      timeLabel: _selectedTime,
-      languageLabel: _needsLanguage ? _selectedLanguage!.label : null,
+      timeLabel: slot.rangeLabel,
+      languageLabel: _needsLanguage ? _selectedLanguage!.name : null,
       adults: _adults,
       children: _children,
       students: _students,
       category: _category,
       prices: _prices,
-      nationality: _isEgyptian ? 'Egypt (مصر)' : _nationality?.name,
+      nationalityCode: _isEgyptian ? 'EG' : _nationality?.code,
     );
 
     final ticket = await Navigator.push<TicketModel>(
@@ -245,29 +307,22 @@ class _BookYourVisitScreen1State extends State<BookYourVisitScreen1> {
     _openTicketScreen(ticket);
   }
 
-  /// بتتنفّذ لما اليوزر يدوس Confirm Booking: الروبوت بيتحجز من السيرفر،
-  /// والباقي محلي لسه. لو فشل بترمي ApiException والشاشة بتعرض الرسالة.
+  /// بتتنفّذ لما اليوزر يدوس Confirm Booking: بتبعت الحجز للسيرفر (كل الأنواع).
+  /// لو فشل بترمي ApiException والشاشة بتعرض الرسالة.
   Future<TicketModel> _createTicket(BookingDraft draft) async {
-    if (_selectedType == TicketType.robot) {
-      try {
-        final qr = await BookingsService.createBooking(
-          museumId: _selectedMuseum!.id,
-          date: _selectedDate!,
-          uiTime: _selectedTime,
-          tourType: 'robot',
-          isEgyptian: _isEgyptian,
-          isStudent: _students > 0,
-          tourLanguage: _selectedLanguage!.apiValue,
-        );
-        return _buildTicket(bookingRef: qr); // الـ QR من السيرفر
-      } on SlotFullException {
-        // الوقت اتملى: نحدّث الأوقات ونرجّع للخطوة 1 عشان تختاري وقت تاني
-        await _refreshSlots();
+    try {
+      final result = await BookingApi.create(draft);
+      return _buildTicket(
+        bookingRef: result.qrCode ?? (result.id != null ? 'BK-${result.id}' : null),
+      );
+    } on ApiException catch (e) {
+      if (e.statusCode == 409) {
+        // الوقت اتملى: نحدّث المواعيد ونرجّع للخطوة 1 عشان تختاري وقت تاني
+        await _loadInfo();
         if (mounted) setState(() => _step = 1);
-        rethrow;
       }
+      rethrow;
     }
-    return _buildTicket();
   }
 
   /// بتفضّي كل اختيارات الحجز وترجّع الشاشة للخطوة 1
@@ -277,8 +332,10 @@ class _BookYourVisitScreen1State extends State<BookYourVisitScreen1> {
       _selectedType = TicketType.regular;
       _selectedMuseum = null;
       _selectedDate = null;
-      _selectedTime = VisitTimeSelector.times.first;
-      _fullTimes = {};
+      _info = null;
+      _infoError = null;
+      _loadingInfo = false;
+      _selectedSlot = null;
       _adults = 1;
       _children = 0;
       _students = 0;
@@ -358,7 +415,9 @@ class _BookYourVisitScreen1State extends State<BookYourVisitScreen1> {
                 Expanded(
                   child: SingleChildScrollView(
                     key: ValueKey(_step), // كل خطوة تبدأ من فوق
-                    child: _step == 1 ? _buildStep1() : _buildStep2(),
+                    child: (_step == 1 || _info == null)
+                        ? _buildStep1()
+                        : _buildStep2(),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -408,22 +467,9 @@ class _BookYourVisitScreen1State extends State<BookYourVisitScreen1> {
           onChanged: (type) {
             setState(() {
               _selectedType = type;
-              // لو المجموع أكبر من الحد الجديد (مثلاً الروبوت 10) نقلّله
-              var extra = _totalVisitors - _maxTotal;
-              for (final k in [VisitorKind.student, VisitorKind.child]) {
-                if (extra <= 0) break;
-                final cur = k == VisitorKind.student ? _students : _children;
-                final cut = extra < cur ? extra : cur;
-                if (k == VisitorKind.student) {
-                  _students -= cut;
-                } else {
-                  _children -= cut;
-                }
-                extra -= cut;
-              }
-              if (extra > 0) _adults -= extra;
+              _selectedSlot = null;
             });
-            _refreshSlots();
+            _loadInfo(); // المواعيد والأسعار بتختلف حسب نوع التذكرة
           },
         ),
         const SizedBox(height: 22),
@@ -436,7 +482,7 @@ class _BookYourVisitScreen1State extends State<BookYourVisitScreen1> {
           labelOf: (m) => m.name,
           onChanged: (museum) {
             setState(() => _selectedMuseum = museum);
-            _refreshSlots(); // الأوقات بتتحدث للمتحف الجديد
+            _loadInfo();
           },
         ),
         const SizedBox(height: 22),
@@ -445,18 +491,61 @@ class _BookYourVisitScreen1State extends State<BookYourVisitScreen1> {
           selectedDate: _selectedDate,
           onChanged: (date) {
             setState(() => _selectedDate = date);
-            _refreshSlots();
+            _loadInfo();
           },
         ),
         const SizedBox(height: 22),
         const _SectionLabel('Time'),
-        VisitTimeSelector(
-          selected: _selectedTime,
-          unavailable: _fullTimes,
-          onChanged: (time) => setState(() => _selectedTime = time),
-        ),
+        _buildTimes(),
         const SizedBox(height: 12),
       ],
+    );
+  }
+
+  Widget _buildTimes() {
+    const hint = TextStyle(color: Color(0xFFB0B0B0), fontSize: 13);
+    if (_selectedMuseum == null || _selectedDate == null) {
+      return const Text('Choose a museum and a date to see available times',
+          style: hint);
+    }
+    if (_loadingInfo) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 12),
+        child: Center(
+          child: SizedBox(
+            width: 24,
+            height: 24,
+            child: CircularProgressIndicator(
+              strokeWidth: 2.5,
+              color: Color(0xFFE6B84A),
+            ),
+          ),
+        ),
+      );
+    }
+    if (_infoError != null || _info == null) {
+      return Row(
+        children: [
+          Expanded(
+            child: Text(
+              _infoError ?? 'Could not load available times',
+              style: const TextStyle(color: Color(0xFFE5484D), fontSize: 13),
+            ),
+          ),
+          TextButton(
+            onPressed: _loadInfo,
+            child: const Text(
+              'Retry',
+              style: TextStyle(color: Color(0xFFE6B84A)),
+            ),
+          ),
+        ],
+      );
+    }
+    return TimeSlotSelector(
+      slots: _info!.times,
+      selected: _selectedSlot?.time,
+      onChanged: (slot) => setState(() => _selectedSlot = slot),
     );
   }
 
@@ -519,7 +608,6 @@ class _BookYourVisitScreen1State extends State<BookYourVisitScreen1> {
           adultCount: _adults,
           childCount: _children,
           studentCount: _students,
-          category: _category,
           prices: _prices,
           onChanged: _onCounterChanged,
           maxTotal: _maxTotal,
@@ -530,26 +618,27 @@ class _BookYourVisitScreen1State extends State<BookYourVisitScreen1> {
         // الجنسية بتظهر بس مع Other Nationality و Expatriate
         if (!_isEgyptian) ...[
           const SizedBox(height: 22),
-          VisitDropdownField<NationalityOption>(
+          VisitDropdownField<ApiCountry>(
             label: 'Nationality',
             placeholder: 'Select your nationality',
             icon: Icons.public,
-            options: NationalityOption.all,
+            // الدول من الـ API (من غير مصر لأن الفئة دي لغير المصريين)
+            options: _info!.countries.where((c) => c.code != 'EG').toList(),
             value: _nationality,
-            labelOf: (n) => n.name,
-            onChanged: (n) => setState(() => _nationality = n),
+            labelOf: (c) => c.label,
+            onChanged: (c) => setState(() => _nationality = c),
           ),
         ],
         // اللغة بتظهر للروبوت والـ Self-guided بس
         if (_needsLanguage) ...[
           const SizedBox(height: 22),
-          VisitDropdownField<TourLanguageOption>(
+          VisitDropdownField<ApiLanguage>(
             label: 'Tour language',
             placeholder: 'Choose your tour language',
             icon: Icons.translate,
-            options: TourLanguageOption.all,
+            options: _info!.languages,
             value: _selectedLanguage,
-            labelOf: (l) => l.label,
+            labelOf: (l) => l.name,
             onChanged: (lang) => setState(() => _selectedLanguage = lang),
           ),
         ],

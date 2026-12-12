@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'models/booking_draft.dart';
-import 'models/country.dart';
+import 'models/availability_info.dart';
 import 'models/ticket_model1.dart';
 import 'payment_preference_screen.dart';
 import 'widgets/booking/visit_dropdown_field.dart';
@@ -36,8 +36,21 @@ class _ContactDetailsScreenState extends State<ContactDetailsScreen> {
   final _email = TextEditingController();
   final _phone = TextEditingController();
 
-  late Country _dial; // كود دولة الموبايل
-  Country? _nationality;
+  late ApiCountry _dial; // كود دولة الموبايل
+  ApiCountry? _nationality;
+
+  List<ApiCountry> get _countries => widget.draft.info.countries;
+
+  /// الدول اللي ليها كود اتصال (من غير "Other")
+  List<ApiCountry> get _dialCountries =>
+      _countries.where((c) => c.dialCode != null).toList();
+
+  ApiCountry? _byCode(String? code) {
+    for (final c in _countries) {
+      if (c.code == code) return c;
+    }
+    return null;
+  }
 
   String? _nameErr, _emailErr, _phoneErr, _natErr;
   bool _sending = false;
@@ -46,8 +59,10 @@ class _ContactDetailsScreenState extends State<ContactDetailsScreen> {
   @override
   void initState() {
     super.initState();
-    _nationality = Country.byName(widget.draft.nationality);
-    _dial = _nationality ?? Country.all.first;
+    _nationality = _byCode(widget.draft.nationalityCode);
+    _dial = (_nationality?.dialCode != null ? _nationality : null) ??
+        _byCode('EG') ??
+        _dialCountries.first;
     _name.text = widget.draft.fullName;
     _email.text = widget.draft.email;
   }
@@ -93,8 +108,8 @@ class _ContactDetailsScreenState extends State<ContactDetailsScreen> {
     widget.draft
       ..fullName = _name.text.trim()
       ..email = email
-      ..phone = '${_dial.dial} $digits'
-      ..nationalityName = _nationality!.name;
+      ..phone = '${_dial.dialCode}$digits'
+      ..nationalityLabel = _nationality!.label;
 
     // لو الإيميل اتأكد قبل كده (رجعت من شاشة الدفع) نكمل على طول
     var verified = _verifiedEmail == email;
@@ -136,15 +151,15 @@ class _ContactDetailsScreenState extends State<ContactDetailsScreen> {
           shrinkWrap: true,
           padding: const EdgeInsets.symmetric(vertical: 12),
           children: [
-            for (final c in Country.all)
+            for (final c in _dialCountries)
               ListTile(
                 leading: Text(c.flag, style: const TextStyle(fontSize: 24)),
                 title: Text(
-                  c.name,
+                  c.label,
                   style: const TextStyle(color: Colors.white),
                 ),
                 trailing: Text(
-                  c.dial,
+                  c.dialCode!,
                   style: const TextStyle(
                     color: _gold,
                     fontWeight: FontWeight.w700,
@@ -183,7 +198,7 @@ class _ContactDetailsScreenState extends State<ContactDetailsScreen> {
                       Text(_dial.flag, style: const TextStyle(fontSize: 18)),
                       const SizedBox(width: 6),
                       Text(
-                        _dial.dial,
+                        _dial.dialCode ?? '',
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 14,
@@ -308,18 +323,18 @@ class _ContactDetailsScreenState extends State<ContactDetailsScreen> {
                       const SizedBox(height: 18),
                       _phoneField(),
                       const SizedBox(height: 18),
-                      VisitDropdownField<Country>(
+                      VisitDropdownField<ApiCountry>(
                         label: 'Nationality',
                         placeholder: 'Select your nationality',
                         icon: Icons.public,
-                        options: Country.all,
+                        options: _countries,
                         value: _nationality,
-                        labelOf: (c) => c.name,
+                        labelOf: (c) => c.label,
                         onChanged: (c) => setState(() {
                           _nationality = c;
                           _natErr = null;
                           // كود الموبايل يتبع الجنسية (لسه ينفع يتغير)
-                          if (c != null) _dial = c;
+                          if (c != null && c.dialCode != null) _dial = c;
                         }),
                       ),
                       CheckoutError(_natErr),
