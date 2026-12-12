@@ -7,21 +7,17 @@ import 'package:image_picker/image_picker.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
-
 enum ScanMode {
   camera,
   qr,
   gallery,
 }
-
 class ScanArtifactScreen extends StatefulWidget {
   const ScanArtifactScreen({super.key});
-
   @override
   State<ScanArtifactScreen> createState() =>
       _ScanArtifactScreenState();
 }
-
 class _ScanArtifactScreenState extends State<ScanArtifactScreen> {
   static const Color gold = Color(0xFFD4AF37);
   static const Color darkBackground = Color(0xFF15191C);
@@ -578,7 +574,6 @@ class _ScanArtifactScreenState extends State<ScanArtifactScreen> {
   }
 
 }
-
 class _CameraFrame extends StatelessWidget {
   const _CameraFrame();
 
@@ -617,7 +612,6 @@ class _CameraFrame extends StatelessWidget {
     );
   }
 }
-
 class _CornerFrame extends StatelessWidget {
   final bool topLeft;
   final bool topRight;
@@ -648,7 +642,6 @@ class _CornerFrame extends StatelessWidget {
     );
   }
 }
-
 class _CornerPainter extends CustomPainter {
   final Color color;
   final bool topLeft;
@@ -704,7 +697,6 @@ class _CornerPainter extends CustomPainter {
     return false;
   }
 }
-
 class _ControlButton extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -743,7 +735,6 @@ class _ControlButton extends StatelessWidget {
     );
   }
 }
-
 class _PredictionResultSheet extends StatefulWidget {
   final PredictionModel prediction;
   final AudioPlayer audioPlayer;
@@ -757,9 +748,7 @@ class _PredictionResultSheet extends StatefulWidget {
   State<_PredictionResultSheet> createState() =>
       _PredictionResultSheetState();
 }
-
-class _PredictionResultSheetState
-    extends State<_PredictionResultSheet> {
+class _PredictionResultSheetState extends State<_PredictionResultSheet> {
   static const Color gold = Color(0xFFD4AF37);
 
   bool _isAudioLoading = false;

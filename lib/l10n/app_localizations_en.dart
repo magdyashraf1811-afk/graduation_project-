@@ -131,6 +131,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get feature_museums => 'Feature Museums';
 
   @override
+  String get feature_landmarks => 'Feature Landmarks';
+
+  @override
   String get islamic_arts_museum => 'Islamic Arts Museum';
 
   @override

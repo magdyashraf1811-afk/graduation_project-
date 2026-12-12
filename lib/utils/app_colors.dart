@@ -19,7 +19,7 @@ class AppColors {
   static const Color beigeDesertColor = Color(0xfff3e8d8);
   static const Color gold = Color(0xFFEFC477);
   static const Color darkGold = Color(0xFFAA7438);
-  static const Color navy = Color(0xFF101A2A);
+  static const Color navy = Color(0xFF0A152B);
   static const Color glassDarkBlue = Color(0xFF263449);
   static const Color glassDeepBlue = Color(0xFF17243A);
   static const Color glassWhite = Color(0xFFFFFFFF);
@@ -32,4 +32,5 @@ class AppColors {
   static const Color goldGlowColor = Color(0x1AE6B84A);
   static const Color fieldBgColor = Color(0xFF171717);
   static const Color cardBgColor = Color(0xFF0D0D0D);
+  static const Color nave2Color = Color(0x96030917);
 }

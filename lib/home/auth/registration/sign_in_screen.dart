@@ -143,10 +143,14 @@ class _SignInScreenState extends State<SignInScreen> {
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 90,
+        title: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [Image.asset(AppImage.logoAthar, width: 200, height: 200)],
+        ),
+
         backgroundColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
-        title: AppStyle.atharText,
       ),
 
       body: SafeArea(
@@ -167,14 +171,18 @@ class _SignInScreenState extends State<SignInScreen> {
 
                   Text(
                     l10n.create_account,
-                    style: AppStyle.bold20White,
+                    style: themeProvider.isDarkMode()
+                        ? AppStyle.bold20White
+                        : AppStyle.bold20Gold,
                   ),
 
                   SizedBox(height: height * 0.01),
 
                   Text(
                     l10n.join_athar,
-                    style: AppStyle.bold16lightGray,
+                    style: themeProvider.isDarkMode()
+                        ? AppStyle.bold16lightGray
+                        : AppStyle.bold16Black,
                   ),
 
                   SizedBox(height: height * 0.03),

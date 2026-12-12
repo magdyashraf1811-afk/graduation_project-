@@ -1,4 +1,5 @@
 import 'package:athaar_app/api/auth_service.dart';
+
 import 'package:athaar_app/home/splash_screen.dart';
 import 'package:athaar_app/home/tabs/home_tab/icons_button/events_list.dart';
 import 'package:athaar_app/home/tabs/home_tab/icons_button/experience_near_you_screen.dart';
@@ -20,22 +21,14 @@ import 'home/auth/registration/sign_in_screen.dart';
 import 'home/home_screen.dart';
 import 'home/onboarding/onboarding_screen.dart';
 import 'home/tabs/home_tab/icons_button/museums_list.dart';
-
 // Localization & Providers
 import 'l10n/app_localizations.dart';
 import 'providers/app_language_provider.dart';
-
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   final themeProvider = AppThemeProvider();
   await themeProvider.loadTheme();
-
-  // نحمّل توكن اللوجين المحفوظ (عشان مانسجّلش دخول كل مرة)
-  await AuthService.instance.loadSavedToken();
-
-  // نحمّل التذاكر المحفوظة في الموبايل قبل ما التطبيق يفتح
-  await TicketsProvider.instance.load();
 
   runApp(
     MultiProvider(
@@ -50,7 +43,6 @@ Future<void> main() async {
       child: const MyApp(),
     ),
   );
-
   // Temporary API Test
   testApi();
 }
@@ -129,7 +121,7 @@ class MyApp extends StatelessWidget {
 
       // Initial Screen
       home: SplashScreen(),
-      initialRoute: AppRoutes.homeRouteScreen,
+      initialRoute: AppRoutes.loginScreen,
 
       // Routes
       routes: {
@@ -158,11 +150,9 @@ class MyApp extends StatelessWidget {
         AppRoutes.bookingTab: (context) =>
             TicketsTab(),
 
-        AppRoutes.museumsDetailsScreen: (context) =>
-            MuseumDetailsScreen(
-              image: 'assets/images/grand_museum.png',
-              title: 'Grand Egyptian Museum',
-            ),
+        AppRoutes.museumsDetailsScreen: (context) {
+          return const MuseumsList();
+        },
 
       },
 
@@ -172,7 +162,6 @@ class MyApp extends StatelessWidget {
 
       supportedLocales:
       AppLocalizations.supportedLocales,
-
       locale: Locale(
         languageProvider.appLanguage,
       ),

@@ -52,6 +52,8 @@ dependencies:
   just_audio: ^0.10.5
   dio: ^5.11.1
   shimmer: ^4.0.0
+  carousel_slider: ^5.1.2
+  cached_network_image: ^4.0.7
 dev_dependencies:
 
   flutter_test:
@@ -80,6 +82,7 @@ flutter:
   assets:
     - assets/image/
     - assets/icons/
+    - assets/files/
   #
   #   - images/a_dot_ham.jpeg
 
