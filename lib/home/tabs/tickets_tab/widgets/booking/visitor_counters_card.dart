@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../models/ticket_category.dart';
+import '../../models/availability_info.dart';
 
 enum VisitorKind { adult, child, student }
 
@@ -9,9 +9,6 @@ class VisitorCountersCard extends StatelessWidget {
   final int adultCount;
   final int childCount;
   final int studentCount;
-
-  /// الفئة المختارة (مصري / جنسية تانية / مقيم) عشان الأسعار
-  final TicketCategory category;
 
   /// الأسعار حسب نوع التذكرة + الفئة
   final TicketPrices prices;
@@ -30,7 +27,6 @@ class VisitorCountersCard extends StatelessWidget {
     required this.adultCount,
     required this.childCount,
     required this.studentCount,
-    required this.category,
     required this.prices,
     required this.onChanged,
     this.maxTotal = 30,
@@ -105,7 +101,7 @@ class VisitorCountersCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '${category.currency} $price',
+                  '${prices.currency} $price',
                   style: const TextStyle(
                     color: Color(0xFFE6B84A),
                     fontSize: 14,
