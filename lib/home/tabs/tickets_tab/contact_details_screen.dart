@@ -1,3 +1,4 @@
+import 'package:athaar_app/api/api_exception.dart';
 import 'package:athaar_app/api/otp_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -75,6 +76,13 @@ class _ContactDetailsScreenState extends State<ContactDetailsScreen> {
     super.dispose();
   }
 
+  void _showError(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
   bool _validate() {
     final name = _name.text.trim();
     final email = _email.text.trim();
@@ -116,9 +124,18 @@ class _ContactDetailsScreenState extends State<ContactDetailsScreen> {
 
     if (!verified) {
       setState(() => _sending = true);
-      await OtpService.instance.sendCode(email);
+      try {
+        await OtpService.instance.sendCode(email);
+      } on ApiException catch (e) {
+        _showError(e.message);
+        return;
+      } catch (_) {
+        _showError('Could not reach the server');
+        return;
+      } finally {
+        if (mounted) setState(() => _sending = false);
+      }
       if (!mounted) return;
-      setState(() => _sending = false);
 
       verified = await VerificationDialog.show(context, email: email);
       if (!mounted) return;

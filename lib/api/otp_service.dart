@@ -1,39 +1,64 @@
-import 'dart:math';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 
-/// كود التحقق (OTP) من 4 أرقام.
+import 'api_config.dart';
+import 'api_exception.dart';
+
+/// كود التحقق (OTP) من 4 أرقام، بيتبعت على الإيميل من السيرفر.
 ///
-/// ⚠️ مؤقت: لسه مفيش endpoint في السيرفر يبعت الإيميل، فالكود بيتولّد هنا
-/// في التطبيق نفسه (ومبيتبعتش لإيميل حقيقي). في وضع الـ debug بيظهر
-/// الكود في الـ Console وفي النافذة عشان تجربي.
-///
-/// لما الـ backend يجهّز: غيّري `sendCode` و `verify` عشان ينادوا الـ API.
+/// بيستخدم:
+///  - POST /api/auth/send-otp   : بيبعت الكود بالإيميل (صالح 5 دقايق)
+///  - POST /api/auth/verify-otp : بيتأكد من الكود
 class OtpService {
   OtpService._();
   static final OtpService instance = OtpService._();
 
-  String? _code;
-  String? _email;
-  DateTime? _expiresAt;
-
-  /// بتبعت كود جديد للإيميل
+  /// بتبعت كود جديد للإيميل. لو السيرفر رفض بترمي ApiException برسالته.
   Future<void> sendCode(String email) async {
-    // TODO: استبدليها بـ POST للسيرفر لما يبقى موجود
-    await Future<void>.delayed(const Duration(milliseconds: 600));
-    _email = email;
-    _code = (1000 + Random().nextInt(9000)).toString();
-    _expiresAt = DateTime.now().add(const Duration(minutes: 10));
-    debugPrint('DEV OTP for $email: $_code');
+    final res = await http
+        .post(
+      Uri.parse('${ApiConfig.baseUrl}/api/auth/send-otp'),
+      headers: ApiConfig.headers(),
+      body: jsonEncode({'email': email}),
+    )
+        .timeout(const Duration(seconds: 25));
+    debugPrint('SEND-OTP STATUS: ${res.statusCode}');
+    debugPrint('SEND-OTP BODY: ${_short(res.body)}');
+    _throwIfFailed(res, 'Could not send the verification code');
   }
 
-  /// بتتأكد إن الكود صح ولسه صالح
-  bool verify(String email, String input) {
-    if (_code == null || _email != email) return false;
-    if (_expiresAt == null || DateTime.now().isAfter(_expiresAt!)) return false;
-    return input == _code;
+  /// بتتأكد من الكود عند السيرفر. لو غلط/منتهي بترمي ApiException.
+  Future<void> verify(String email, String code) async {
+    final res = await http
+        .post(
+      Uri.parse('${ApiConfig.baseUrl}/api/auth/verify-otp'),
+      headers: ApiConfig.headers(),
+      body: jsonEncode({'email': email, 'code': code}),
+    )
+        .timeout(const Duration(seconds: 25));
+    debugPrint('VERIFY-OTP STATUS: ${res.statusCode}');
+    debugPrint('VERIFY-OTP BODY: ${_short(res.body)}');
+    _throwIfFailed(res, 'Incorrect or expired code');
   }
 
-  /// الكود الظاهر في وضع الـ debug بس (لا يظهر في النسخة النهائية)
-  String? get debugCode => kDebugMode ? _code : null;
+  void _throwIfFailed(http.Response res, String fallback) {
+    if (res.statusCode >= 200 && res.statusCode < 300) return;
+    String message = fallback;
+    try {
+      final data = jsonDecode(res.body);
+      if (data is Map && data['message'] != null) {
+        message = data['message'].toString();
+        // الكود غلط: السيرفر بيقول فاضل كام محاولة (3 محاولات بس)
+        final left = data['attemptsLeft'];
+        if (left is num) {
+          message = '$message ($left ${left == 1 ? 'attempt' : 'attempts'} left)';
+        }
+      }
+    } catch (_) {}
+    throw ApiException(message, statusCode: res.statusCode);
+  }
+
+  String _short(String s) => s.substring(0, s.length.clamp(0, 300));
 }
