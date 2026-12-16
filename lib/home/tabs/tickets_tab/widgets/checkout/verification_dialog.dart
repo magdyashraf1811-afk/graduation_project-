@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
+import 'package:athaar_app/api/api_exception.dart';
 import 'package:athaar_app/api/otp_service.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -38,6 +38,7 @@ class _VerificationDialogState extends State<VerificationDialog> {
   int _seconds = _resendSeconds;
   String? _error;
   bool _resending = false;
+  bool _verifying = false;
 
   @override
   void initState() {
@@ -58,32 +59,47 @@ class _VerificationDialogState extends State<VerificationDialog> {
     _timer?.cancel();
     setState(() => _seconds = _resendSeconds);
     _timer = Timer.periodic(const Duration(seconds: 1), (t) {
-      if (_seconds <= 1) {
-        t.cancel();
-      }
+      if (_seconds <= 1) t.cancel();
       if (mounted) setState(() => _seconds = _seconds > 0 ? _seconds - 1 : 0);
     });
   }
 
   Future<void> _resend() async {
-    setState(() => _resending = true);
-    await OtpService.instance.sendCode(widget.email);
-    if (!mounted) return;
-    _controller.clear();
-    setState(() => _resending = false);
-    _startTimer();
+    setState(() {
+      _resending = true;
+      _error = null;
+    });
+    try {
+      await OtpService.instance.sendCode(widget.email);
+      if (!mounted) return;
+      _controller.clear();
+      _startTimer();
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Could not reach the server');
+    } finally {
+      if (mounted) setState(() => _resending = false);
+    }
   }
 
-  void _confirm() {
+  Future<void> _confirm() async {
+    if (_verifying) return;
     final code = _controller.text;
     if (code.length < 4) {
       setState(() => _error = 'Please enter the 4-digit code');
       return;
     }
-    if (OtpService.instance.verify(widget.email, code)) {
-      Navigator.pop(context, true);
-    } else {
-      setState(() => _error = 'Incorrect or expired code');
+    setState(() => _verifying = true);
+    try {
+      await OtpService.instance.verify(widget.email, code);
+      if (mounted) Navigator.pop(context, true);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Could not reach the server');
+    } finally {
+      if (mounted) setState(() => _verifying = false);
     }
   }
 
@@ -96,7 +112,6 @@ class _VerificationDialogState extends State<VerificationDialog> {
   @override
   Widget build(BuildContext context) {
     final text = _controller.text;
-    final devCode = OtpService.instance.debugCode;
 
     return Dialog(
       backgroundColor: const Color(0xFF0D0D0D),
@@ -225,6 +240,7 @@ class _VerificationDialogState extends State<VerificationDialog> {
               const SizedBox(height: 8),
               Text(
                 _error!,
+                textAlign: TextAlign.center,
                 style: const TextStyle(color: Color(0xFFE5484D), fontSize: 12),
               ),
             ],
@@ -257,19 +273,13 @@ class _VerificationDialogState extends State<VerificationDialog> {
                   ),
                 ),
               ),
-            if (kDebugMode && devCode != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                'DEV ONLY – code: $devCode',
-                style: const TextStyle(color: Colors.white38, fontSize: 11),
-              ),
-            ],
             const SizedBox(height: 18),
             Row(
               children: [
                 Expanded(
                   child: OutlinedButton(
-                    onPressed: () => Navigator.pop(context, false),
+                    onPressed:
+                    _verifying ? null : () => Navigator.pop(context, false),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: Colors.white,
                       side: const BorderSide(color: Color(0x66E6B84A)),
@@ -285,7 +295,7 @@ class _VerificationDialogState extends State<VerificationDialog> {
                 Expanded(
                   flex: 2,
                   child: ElevatedButton(
-                    onPressed: _confirm,
+                    onPressed: _verifying ? null : _confirm,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _gold,
                       foregroundColor: Colors.black,
@@ -295,7 +305,16 @@ class _VerificationDialogState extends State<VerificationDialog> {
                         borderRadius: BorderRadius.circular(14),
                       ),
                     ),
-                    child: const Text(
+                    child: _verifying
+                        ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        color: Colors.black,
+                      ),
+                    )
+                        : const Text(
                       'Confirm & Continue',
                       style: TextStyle(fontWeight: FontWeight.w700),
                     ),
