@@ -7,6 +7,7 @@ import 'models/ticket_model1.dart';
 import 'widgets/booking/step_action_button.dart';
 import 'widgets/checkout/booking_summary_card.dart';
 import 'widgets/checkout/checkout_stepper.dart';
+import 'package:athaar_app/home/tabs/tickets_tab/widgets/checkout/checkout_message.dart';
 
 /// الخطوة 3 من الـ checkout: اختيار طريقة الدفع في المتحف + تأكيد الحجز
 class PaymentPreferenceScreen extends StatefulWidget {
@@ -30,11 +31,7 @@ class _PaymentPreferenceScreenState extends State<PaymentPreferenceScreen> {
   bool _agreed = false;
   bool _submitting = false;
 
-  void _message(String text) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
-  }
+  void _message(String text) => CheckoutMessage.show(context, text);
 
   Future<void> _confirm() async {
     if (_submitting) return;

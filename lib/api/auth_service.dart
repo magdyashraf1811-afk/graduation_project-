@@ -1,11 +1,11 @@
 import 'dart:convert';
-import 'package:athaar_app/home/tabs/tickets_tab/models/dev_credentials.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api_config.dart';
 import 'api_exception.dart';
+import 'dev_credentials.dart';
 
 class AuthService {
   AuthService._();
@@ -74,6 +74,7 @@ class AuthService {
 
   Future<void> login(String email, String password) async {
     final uri = Uri.parse('${ApiConfig.baseUrl}/api/auth/login');
+    debugPrint('LOGIN LEN: ${email.length} / ${password.length}');
     final res = await http.post(
       uri,
       headers: ApiConfig.headers(),
@@ -135,4 +136,3 @@ class AuthService {
 
   Future<void> loadSavedToken() async {}
 }
-
