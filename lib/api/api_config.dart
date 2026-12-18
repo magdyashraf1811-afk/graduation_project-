@@ -3,7 +3,7 @@ class ApiConfig {
 
   static Map<String, String> headers({String? token}) => {
     'Content-Type': 'application/json',
-    'ngrok-skip-browser-warning': 'true', // مهم مع ngrok
+    'ngrok-skip-browser-warning': 'true',
     if (token != null) 'Authorization': 'Bearer $token',
   };
 }
